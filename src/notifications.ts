@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import type { PermissionState } from "@capacitor/core";
 import { LocalNotifications, Weekday } from "@capacitor/local-notifications";
 import type { LocalNotificationSchema } from "@capacitor/local-notifications";
-import type { ScheduleItem } from "./types";
+import type { PomodoroSession, ScheduleItem } from "./types";
 import {
   SCHEDULED_ID_BASE,
   TEST_NOTIFICATION_ID,
@@ -113,7 +113,8 @@ export async function ensurePermissions(): Promise<NotificationStatus> {
 
 function bodyFor(item: ScheduleItem, jsDay: number): string {
   const note = item.note.trim() === "" ? "" : ` · ${item.note.trim()}`;
-  return `${item.startTime} - ${item.endTime} · ${dayLabel(jsDay)}${note}`;
+  const group = item.group.trim() === "" ? "" : ` [${item.group.trim()}]`;
+  return `${item.startTime} - ${item.endTime} · ${dayLabel(jsDay)}${group}${note}`;
 }
 
 /** Mỗi (mục đang bật × một thứ) là một notification lặp theo tuần. */
@@ -202,4 +203,65 @@ export async function openExactAlarmSettings(): Promise<string | null> {
   return result.exact_alarm === "granted"
     ? "Đã cấp quyền báo thức chính xác."
     : "Vẫn chưa bật được quyền báo thức chính xác.";
+}
+
+/**
+ * ID riêng cho pomodoro. Nằm dưới SCHEDULED_ID_BASE nên `syncNotifications` không quét mất,
+ * khác TEST_NOTIFICATION_ID (999) nên nút test không giẫm lên phiên đang chạy.
+ */
+export const POMODORO_NOTIFICATION_ID = 950;
+
+function focusAlertText(session: PomodoroSession): { title: string; body: string } {
+  return session.phase === "work"
+    ? { title: "Hết phiên tập trung", body: "Đứng dậy nghỉ một lát, uống nước." }
+    : { title: "Xong giờ nghỉ", body: "Sẵn sàng cho phiên tập trung tiếp theo." };
+}
+
+let focusWebTimer: number | null = null;
+
+/** Đặt một báo thức một lần lúc phiên/paus nghỉ kết thúc; chạy được cả khi app bị đóng. */
+export async function scheduleFocusAlert(session: PomodoroSession): Promise<string | null> {
+  if (session.endsAt === null) return cancelFocusAlert();
+  const { title, body } = focusAlertText(session);
+
+  if (!isNative) {
+    if (focusWebTimer !== null) window.clearTimeout(focusWebTimer);
+    const delay = Math.max(0, session.endsAt - Date.now());
+    focusWebTimer = window.setTimeout(() => {
+      focusWebTimer = null;
+      webNotifier?.(`${title} (mô phỏng)`, body);
+    }, delay);
+    return null;
+  }
+
+  try {
+    await ensureChannel();
+    await tryCall(() =>
+      LocalNotifications.cancel({ notifications: [{ id: POMODORO_NOTIFICATION_ID }] }),
+    );
+    const result = await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: POMODORO_NOTIFICATION_ID,
+          title,
+          body,
+          channelId: CHANNEL_ID,
+          schedule: { at: new Date(session.endsAt), allowWhileIdle: true },
+        },
+      ],
+    });
+    return result.warning ? `Báo pomodoro có thể chạy trễ: ${result.warning.message}` : null;
+  } catch (error) {
+    return `Không đặt được báo pomodoro: ${messageOf(error)}`;
+  }
+}
+
+export async function cancelFocusAlert(): Promise<string | null> {
+  if (focusWebTimer !== null) {
+    window.clearTimeout(focusWebTimer);
+    focusWebTimer = null;
+  }
+  if (!isNative) return null;
+  await tryCall(() => LocalNotifications.cancel({ notifications: [{ id: POMODORO_NOTIFICATION_ID }] }));
+  return null;
 }

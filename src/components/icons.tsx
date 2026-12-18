@@ -105,3 +105,45 @@ export function ChevronIcon({ className }: IconProps) {
     </Svg>
   );
 }
+
+export function TimerIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M9 3h6" />
+      <circle cx="12" cy="14" r="7" />
+      <path d="M12 10v4l2.5 1.5" />
+    </Svg>
+  );
+}
+
+export function PlayIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M8 5.5l10 6.5-10 6.5z" />
+    </Svg>
+  );
+}
+
+export function PauseIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M9 5v14M15 5v14" />
+    </Svg>
+  );
+}
+
+export function StopIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect x="6" y="6" width="12" height="12" rx="2.5" />
+    </Svg>
+  );
+}
+
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Svg>
+  );
+}

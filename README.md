@@ -1,7 +1,7 @@
 # Kronium
 
-Thời gian biểu lặp theo thứ trong tuần, chạy hoàn toàn ngoại tuyến trên Android. Dữ liệu nằm trong
-`localStorage` của máy, báo thức do hệ thống Android bắn nên vẫn chạy khi app bị đóng.
+Thời gian biểu lặp theo thứ trong tuần kèm bộ hẹn giờ Pomodoro, chạy hoàn toàn ngoại tuyến trên Android.
+Dữ liệu nằm trong `localStorage` của máy, báo thức do hệ thống Android bắn nên vẫn chạy khi app bị đóng.
 
 - `appName = Kronium`, `appId = com.duzng.kronium`
 - Notification channel: `kronium-alerts`
@@ -47,12 +47,26 @@ Tải `app-debug.apk` từ mục **Artifacts** của run, cài trực tiếp lê
 
 ## Dữ liệu
 
-Key `kronium:v1:items`. Mỗi mục gồm `id`, `slotNumber` (duy nhất, sinh notification ID
+Key `kronium:v2:items`. Mỗi mục gồm `id`, `slotNumber` (duy nhất, sinh notification ID
 `1000 + slotNumber * 10 + thứ`), `title`, `daysOfWeek` (0 = CN … 6 = T7), `startTime`, `endTime`,
-`remindBeforeMinutes` (0–1439), `note`, `enabled`.
+`remindBeforeMinutes` (0–1439), `note`, `enabled`, `colorId` (0–7, index vào bảng màu cố định),
+`group` (nhãn tự do, tối đa 24 ký tự, rỗng = chưa phân loại).
 
-Ba mục mẫu chỉ được nạp khi key chưa từng tồn tại; xoá hết lịch thì app không tự nạp lại.
-Export/Import JSON qua nút trong phần Cài đặt — file thiếu `slotNumber` hoặc trùng số sẽ được gán lại.
+Lần mở app đầu tiên trên bản mới, dữ liệu đọc từ `kronium:v1:items`, điền `colorId = 0` / `group = ""`
+rồi ghi sang key v2; **key v1 vẫn giữ nguyên** nên `slotNumber` — và toàn bộ lịch báo thức — không đổi.
+
+Export/Import JSON mang `version: 2`; mở file `version: 1` vẫn chạy, thiếu `slotNumber` hoặc trùng số thì
+gán lại. Ba mục mẫu chỉ được nạp khi cả hai key chưa từng tồn tại; xoá hết lịch thì app không tự nạp lại.
+
+Khoá thông báo: `999` cho nút test, `950` cho pomodoro, `>= 1000` cho lịch trình.
+
+## Pomodoro
+
+Key riêng `kronium:v1:pomodoro`, không chung với lịch trình. Phiên chạy theo đồng hồ wall-clock
+(`endsAt`), nên đồng hồ vẫn đúng khi app bị đóng và tự bù sang pha nghỉ khi mở lại. Preset cố định
+15/25/50 phút, nghỉ ngắn 5 phút, nghỉ dài 15 phút sau mỗi 4 phiên; kết thúc nghỉ là về trạng thái rảnh.
+Thống kê số phiên và số phút theo ngày của máy, giữ 60 ngày gần nhất. Hết phiên hoặc hết giờ nghỉ, app
+bắn thông báo `950` — trên Android thì chạy cả khi app bị đóng.
 
 ## Kiểm tra
 

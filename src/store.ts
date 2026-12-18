@@ -1,12 +1,16 @@
-import type { ScheduleItem } from "./types";
+import type { LoadOrigin, ScheduleItem } from "./types";
+import { DEFAULT_COLOR_ID, clampColorId } from "./theme";
 import { MAX_SLOT_NUMBER, endsAfterStart, isValidTime } from "./time";
 
-export const STORAGE_KEY = "kronium:v1:items";
+export const STORAGE_KEY = "kronium:v2:items";
+/** Bản v1 không còn được ghi nữa, chỉ đọc một lần để migrate. */
+export const LEGACY_STORAGE_KEY = "kronium:v1:items";
 export const EXPORT_APP = "kronium";
-export const EXPORT_VERSION = 1;
+export const EXPORT_VERSION = 2;
 
 const MAX_TITLE = 120;
 const MAX_NOTE = 500;
+export const MAX_GROUP = 24;
 
 function uid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -41,6 +45,8 @@ export function createBlankItem(slotNumber: number): ScheduleItem {
     remindBeforeMinutes: 10,
     note: "",
     enabled: true,
+    colorId: DEFAULT_COLOR_ID,
+    group: "",
   };
 }
 
@@ -82,6 +88,8 @@ export function coerceItem(raw: unknown, index: number): { item: ScheduleItem } 
       remindBeforeMinutes: remind,
       note: text(raw.note).slice(0, MAX_NOTE),
       enabled: raw.enabled === undefined ? true : raw.enabled === true,
+      colorId: clampColorId(raw.colorId),
+      group: text(raw.group).trim().slice(0, MAX_GROUP),
     },
   };
 }
@@ -112,6 +120,22 @@ function normalizeSlots(items: ScheduleItem[]): { items: ScheduleItem[]; reassig
   return { items: result, reassigned };
 }
 
+function parseStoredArray(raw: string | null): ScheduleItem[] | null {
+  if (raw === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const items: ScheduleItem[] = [];
+    for (const [index, entry] of parsed.entries()) {
+      const result = coerceItem(entry, index);
+      if ("item" in result) items.push(result.item);
+    }
+    return normalizeSlots(items).items;
+  } catch {
+    return [];
+  }
+}
+
 export function seedItems(): ScheduleItem[] {
   const base: Omit<ScheduleItem, "id" | "slotNumber">[] = [
     {
@@ -122,6 +146,8 @@ export function seedItems(): ScheduleItem[] {
       remindBeforeMinutes: 10,
       note: "Ôn từ vựng và nghe 1 bài.",
       enabled: true,
+      colorId: 0,
+      group: "Học thêm",
     },
     {
       title: "Nghỉ giữa giờ",
@@ -131,6 +157,8 @@ export function seedItems(): ScheduleItem[] {
       remindBeforeMinutes: 0,
       note: "Đứng dậy uống nước, nhìn xa 20 giây.",
       enabled: true,
+      colorId: 3,
+      group: "Cá nhân",
     },
     {
       title: "Đi tập thể dục",
@@ -140,36 +168,45 @@ export function seedItems(): ScheduleItem[] {
       remindBeforeMinutes: 30,
       note: "Buổi chân + giãn cơ.",
       enabled: false,
+      colorId: 2,
+      group: "Thể dục",
     },
   ];
   return base.map((item, index) => ({ ...item, id: uid(), slotNumber: index + 1 }));
 }
 
-/** Chỉ seed khi key chưa từng tồn tại — người dùng xoá hết lịch thì giữ nguyên. */
-export function loadItems(): ScheduleItem[] {
+export interface LoadReport {
+  items: ScheduleItem[];
+  origin: LoadOrigin;
+}
+
+/**
+ * Ưu tiên key v2. Nếu chỉ có key v1 thì migrate một chiều sang v2 và GIỮ LẠI v1
+ * để bản app cũ vẫn đọc được dữ liệu cũ. Đã migrate thì không seed lại.
+ */
+export function loadItems(): LoadReport {
   let stored: string | null = null;
+  let legacy: string | null = null;
   try {
     stored = localStorage.getItem(STORAGE_KEY);
+    legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
   } catch {
-    return seedItems();
+    return { items: seedItems(), origin: "seeded" };
   }
-  if (stored === null) {
-    const seeded = seedItems();
-    saveItems(seeded);
-    return seeded;
+
+  if (stored !== null) {
+    return { items: parseStoredArray(stored) ?? [], origin: "current" };
   }
-  try {
-    const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed)) return [];
-    const items: ScheduleItem[] = [];
-    for (const [index, raw] of parsed.entries()) {
-      const result = coerceItem(raw, index);
-      if ("item" in result) items.push(result.item);
-    }
-    return normalizeSlots(items).items;
-  } catch {
-    return [];
+
+  if (legacy !== null) {
+    const migrated = parseStoredArray(legacy) ?? [];
+    saveItems(migrated);
+    return { items: migrated, origin: "migrated" };
   }
+
+  const seeded = seedItems();
+  saveItems(seeded);
+  return { items: seeded, origin: "seeded" };
 }
 
 export function saveItems(items: ScheduleItem[]): void {
@@ -199,12 +236,12 @@ export interface ImportResult {
   error: string | null;
 }
 
-/** Parse JSON người dùng chọn/điền; kiểm tra schema và tự gán lại slotNumber bị thiếu/trùng. */
-export function parseImport(text: string): ImportResult {
+/** Parse JSON người dùng chọn/điền; chấp nhận file v1 lẫn v2 và tự gán lại slotNumber bị thiếu/trùng. */
+export function parseImport(input: string): ImportResult {
   const empty: ImportResult = { items: [], warnings: [], error: null };
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(input);
   } catch {
     return { ...empty, error: "File không phải JSON hợp lệ." };
   }
@@ -222,8 +259,14 @@ export function parseImport(text: string): ImportResult {
     return { ...empty, error: `File thuộc ứng dụng "${String(parsed.app)}", không phải Kronium.` };
   }
 
-  const items: ScheduleItem[] = [];
   const warnings: string[] = [];
+  if (isRecord(parsed) && Number.isInteger(parsed.version) && (parsed.version as number) > EXPORT_VERSION) {
+    warnings.push(
+      `File ghi bởi bản Kronium mới hơn (version ${String(parsed.version)}); các trường lạ sẽ bị bỏ qua.`,
+    );
+  }
+
+  const items: ScheduleItem[] = [];
   for (const [index, raw] of rawItems.entries()) {
     const result = coerceItem(raw, index);
     if ("error" in result) {
