@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kronium</string>
+    <string name="title_activity_main">Kronium</string>
+    <string name="package_name">com.duzng.kronium</string>
+    <string name="custom_url_scheme">com.duzng.kronium</string>
+</resources>

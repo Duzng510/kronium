@@ -1,0 +1,85 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  debug-apk:
+    name: Assemble debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # android/variables.gradle: compileSdk/targetSdk 37, AGP 9.4.1 (khai báo
+      # org.gradle.jvm.version = 17) và Gradle wrapper 9.8.2 (chạy tới Java 27).
+      JAVA_VERSION: "21"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web assets
+        run: npm run build
+
+      - name: Sync Capacitor android
+        run: npx cap sync android
+
+      - name: Prepare Android SDK for the real compileSdk
+        shell: bash
+        run: |
+          set -uo pipefail
+          API="$(grep -E '^[[:space:]]*compileSdkVersion' android/variables.gradle | tr -dc '0-9')"
+          echo "compileSdkVersion = ${API}"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          MANAGER=""
+          for candidate in "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/tools/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then MANAGER="$candidate"; break; fi
+          done
+          if [ -z "$MANAGER" ]; then
+            echo "::notice::Không tìm thấy sdkmanager, dựa vào AGP tự tải component."
+            exit 0
+          fi
+          yes | "$MANAGER" --licenses >/dev/null 2>&1 || true
+          "$MANAGER" "platforms;android-${API}" || echo "::warning::Không cài sẵn platforms;android-${API}"
+          "$MANAGER" "build-tools;${API}.0.0" || echo "::warning::Không cài sẵn build-tools;${API}.0.0"
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kronium-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

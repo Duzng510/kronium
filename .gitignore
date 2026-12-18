@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.vite/
+*.local
+*.log
+
+# Android: chỉ bỏ qua output build, GIỮ LẠI thư mục android/ để CI build được.
+android/**/build/
+android/.gradle/
+android/.idea/
+android/local.properties
+android/app/debug/
+android/app/release/
+android/captures/
+*.iml
+
+.DS_Store
