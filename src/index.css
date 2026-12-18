@@ -12,6 +12,16 @@
   --color-danger: #ff6f6f;
   --color-success: #4ade80;
 
+  /* Bảng màu mục lịch — giữ khớp ITEM_COLORS trong src/theme.ts. */
+  --color-c0: #56c8ff;
+  --color-c1: #b39cff;
+  --color-c2: #ffc46b;
+  --color-c3: #6fe3a1;
+  --color-c4: #ff8fc4;
+  --color-c5: #ff9a70;
+  --color-c6: #7fd9c8;
+  --color-c7: #8fb4e8;
+
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
 }
 
@@ -65,10 +75,10 @@
 
 @keyframes kronium-sheet-in {
   from {
-    transform: translateY(100%);
+    transform: translateY(100%) scale(0.98);
   }
   to {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -81,10 +91,49 @@
   }
 }
 
+@keyframes kronium-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kronium-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .animate-sheet-in {
-  animation: kronium-sheet-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kronium-sheet-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-fade-in {
-  animation: kronium-fade-in 160ms ease-out;
+  animation: kronium-fade-in 180ms ease-out;
+}
+
+.animate-rise {
+  animation: kronium-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pop {
+  animation: kronium-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-in,
+  .animate-fade-in,
+  .animate-rise,
+  .animate-pop {
+    animation-duration: 1ms;
+  }
 }

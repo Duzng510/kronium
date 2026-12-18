@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import type { ScheduleItem, ToastMessage } from "./types";
-import { DAY_LABELS } from "./time";
+import type { PomodoroRecord, ScheduleItem, ToastMessage } from "./types";
+import { DAY_LABELS, formatClock } from "./time";
+import { existingGroups } from "./theme";
 import {
+  LEGACY_STORAGE_KEY,
+  STORAGE_KEY,
   createBlankItem,
   loadItems,
   nextSlotNumber,
@@ -12,20 +15,37 @@ import {
 } from "./store";
 import type { NotificationStatus } from "./notifications";
 import {
+  cancelFocusAlert,
   ensurePermissions,
   openExactAlarmSettings,
   readStatus,
+  scheduleFocusAlert,
   setWebNotifier,
   syncNotifications,
   testNotification,
 } from "./notifications";
-import { FocusCard } from "./components/FocusCard";
+import {
+  abandonSession,
+  clampPreset,
+  clockText,
+  completeNow,
+  loadRecord,
+  pauseSession,
+  remainingMs,
+  resumeSession,
+  rollForward,
+  saveRecord,
+  startWork,
+} from "./pomodoro";
+import { NowCard } from "./components/NowCard";
 import { DayTabs } from "./components/DayTabs";
+import { GroupChips } from "./components/GroupChips";
 import { ItemRow } from "./components/ItemRow";
 import { ItemSheet } from "./components/ItemSheet";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { PomodoroPanel } from "./components/PomodoroPanel";
 import { ToastStack } from "./components/ToastStack";
-import { PlusIcon, SlidersIcon } from "./components/icons";
+import { PlusIcon, SlidersIcon, TimerIcon } from "./components/icons";
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   weekday: "long",
@@ -33,12 +53,23 @@ const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   month: "long",
 });
 
+function greetingFor(hour: number): string {
+  if (hour < 11) return "Chào buổi sáng";
+  if (hour < 14) return "Chào buổi trưa";
+  if (hour < 18) return "Chào buổi chiều";
+  return "Chào buổi tối";
+}
+
 export default function App() {
-  const [items, setItems] = useState<ScheduleItem[]>(() => loadItems());
+  const [boot] = useState(() => loadItems());
+  const [items, setItems] = useState<ScheduleItem[]>(boot.items);
   const [now, setNow] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState(() => new Date().getDay());
+  const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ item: ScheduleItem; isNew: boolean } | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPomodoro, setShowPomodoro] = useState(false);
+  const [pomodoro, setPomodoro] = useState<PomodoroRecord>(() => loadRecord());
   const [status, setStatus] = useState<NotificationStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -68,6 +99,15 @@ export default function App() {
     void ensurePermissions().then(setStatus);
   }, []);
 
+  useEffect(() => {
+    if (boot.origin === "migrated") {
+      pushToast(
+        "Đã nâng lịch lên bản mới",
+        `Đọc từ ${LEGACY_STORAGE_KEY}, ghi lại tại ${STORAGE_KEY}. Key cũ vẫn còn, khoá báo thức giữ nguyên.`,
+      );
+    }
+  }, [boot.origin, pushToast]);
+
   // Lưu + bấm lại báo thức mỗi lần lịch thay đổi (thêm / sửa / xóa / bật-tắt / import).
   useEffect(() => {
     saveItems(items);
@@ -80,6 +120,38 @@ export default function App() {
     };
   }, [items, pushToast]);
 
+  // Pomodoro đếm theo đồng hồ thật: mở app sau 2 giờ vẫn đúng pha, thống kê vẫn được ghi.
+  useEffect(() => {
+    const result = rollForward(pomodoro, now.getTime());
+    if (result.record.session === pomodoro.session && !result.breakFinished) return;
+    setPomodoro(result.record);
+    if (result.committed > 0) {
+      pushToast("Xong phiên tập trung", `Đã ghi nhận ${result.committed} phiên, tới giờ nghỉ.`);
+    } else if (result.breakFinished) {
+      pushToast("Hết giờ nghỉ", "Bắt đầu phiên mới khi bạn sẵn sàng.");
+    }
+  }, [now, pomodoro, pushToast]);
+
+  useEffect(() => {
+    saveRecord(pomodoro);
+  }, [pomodoro]);
+
+  // Mỗi lần pha đổi (bắt đầu / tiếp tục / nghỉ) thì đặt lại báo thức một lần lúc endsAt.
+  useEffect(() => {
+    const session = pomodoro.session;
+    if (!session || session.endsAt === null) {
+      void cancelFocusAlert();
+      return;
+    }
+    let ignored = false;
+    void scheduleFocusAlert(session).then((hint) => {
+      if (hint && !ignored) pushToast("Báo pomodoro", hint);
+    });
+    return () => {
+      ignored = true;
+    };
+  }, [pomodoro.session, pushToast]);
+
   const counts = useMemo(() => {
     const table = new Array<number>(7).fill(0);
     for (const item of items) {
@@ -88,12 +160,24 @@ export default function App() {
     return table;
   }, [items]);
 
+  const groups = useMemo(() => existingGroups(items), [items]);
+
+  const groupCounts = useMemo(() => {
+    const table: Record<string, number> = {};
+    for (const item of items) {
+      const label = item.group.trim();
+      if (label) table[label] = (table[label] ?? 0) + 1;
+    }
+    return table;
+  }, [items]);
+
   const dayItems = useMemo(
     () =>
       items
         .filter((item) => item.daysOfWeek.includes(selectedDay))
+        .filter((item) => groupFilter === null || item.group.trim() === groupFilter)
         .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.title.localeCompare(b.title)),
-    [items, selectedDay],
+    [items, selectedDay, groupFilter],
   );
 
   const saveItem = (item: ScheduleItem) => {
@@ -117,6 +201,28 @@ export default function App() {
     setItems((prev) =>
       prev.map((entry) => (entry.id === id ? { ...entry, enabled: !entry.enabled } : entry)),
     );
+  };
+
+  const startFocus = (minutes: number) => {
+    const preset = clampPreset(minutes);
+    setPomodoro((prev) => ({ ...prev, presetMinutes: preset, session: startWork(preset, Date.now()) }));
+    setShowPomodoro(true);
+  };
+
+  const pauseFocus = () =>
+    setPomodoro((prev) => (prev.session ? { ...prev, session: pauseSession(prev.session, Date.now()) } : prev));
+
+  const resumeFocus = () =>
+    setPomodoro((prev) => (prev.session ? { ...prev, session: resumeSession(prev.session, Date.now()) } : prev));
+
+  const completeFocus = () => {
+    setPomodoro((prev) => completeNow(prev, Date.now()).record);
+    pushToast("Đã ghi nhận phiên", "Phiên tập trung được tính, tới giờ nghỉ.");
+  };
+
+  const stopFocus = () => {
+    setPomodoro((prev) => abandonSession(prev));
+    pushToast("Đã dừng pomodoro", "Phiên hiện tại không được tính vào thống kê.");
   };
 
   const runWithFeedback = (action: () => Promise<string | null>) => {
@@ -180,28 +286,50 @@ export default function App() {
       return;
     }
     setItems(result.items);
+    setGroupFilter(null);
     for (const warning of result.warnings) pushToast("Đã sửa khi import", warning);
     pushToast("Đã import", `${result.items.length} mục lịch vào bộ nhớ máy.`);
   };
 
   const today = now.getDay();
+  const activeSession = pomodoro.session;
+  const focusLabel = activeSession ? clockText(remainingMs(activeSession, now.getTime())) : "";
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="pt-safe sticky top-0 z-20 border-b border-line bg-ground/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-md items-center gap-3 px-4 py-3">
-          <div className="min-w-0">
-            <h1 className="text-lg font-semibold leading-none tracking-tight">Kronium</h1>
-            <p className="mt-1.5 truncate text-xs text-muted first-letter:uppercase">
-              {dateFormatter.format(now)} · {DAY_LABELS[today]}
-            </p>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
+              {greetingFor(now.getHours())}
+            </h1>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-2xl leading-none font-semibold tabular-nums">{formatClock(now)}</span>
+              <span className="truncate text-xs text-muted first-letter:uppercase">
+                {dateFormatter.format(now)}
+              </span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            aria-label="Mở pomodoro"
+            aria-expanded={showPomodoro}
+            onClick={() => setShowPomodoro(true)}
+            className={`flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 transition-colors ${
+              activeSession ? "border-accent bg-accent/15 text-accent" : "border-line text-muted"
+            }`}
+          >
+            <TimerIcon className="h-5 w-5" />
+            {activeSession && <span className="text-xs font-semibold tabular-nums">{focusLabel}</span>}
+          </button>
+
           <button
             type="button"
             aria-label="Mở cài đặt"
             aria-expanded={showSettings}
             onClick={() => setShowSettings((open) => !open)}
-            className={`ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
               showSettings ? "border-accent bg-accent/15 text-accent" : "border-line text-muted"
             }`}
           >
@@ -211,27 +339,47 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 pb-32 pt-4">
-        <FocusCard items={items} now={now} />
+        <NowCard
+          items={items}
+          now={now}
+          focusPreset={pomodoro.presetMinutes}
+          onFocus={startFocus}
+        />
 
         <DayTabs selected={selectedDay} today={today} counts={counts} onSelect={setSelectedDay} />
+
+        <GroupChips
+          groups={groups}
+          active={groupFilter}
+          counts={groupCounts}
+          total={items.length}
+          onSelect={setGroupFilter}
+        />
 
         <section className="space-y-2">
           <h2 className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">
             Lịch {DAY_LABELS[selectedDay]} · {dayItems.length} mục
+            {groupFilter && ` · ${groupFilter}`}
           </h2>
           {dayItems.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-line p-5 text-center text-sm text-muted">
-              Ngày này chưa có mục nào. Chạm <span className="text-accent">+</span> để thêm.
+              {groupFilter
+                ? `Ngày này chưa có mục nào mang nhãn "${groupFilter}".`
+                : "Ngày này chưa có mục nào. Chạm + để thêm."}
             </p>
           ) : (
-            dayItems.map((item) => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                onEdit={() => setSheet({ item, isNew: false })}
-                onToggle={() => toggleItem(item.id)}
-              />
-            ))
+            <ol className="space-y-1">
+              {dayItems.map((item, index) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  isLast={index === dayItems.length - 1}
+                  onEdit={() => setSheet({ item, isNew: false })}
+                  onToggle={() => toggleItem(item.id)}
+                />
+              ))}
+            </ol>
           )}
         </section>
 
@@ -272,9 +420,25 @@ export default function App() {
           key={sheet.item.id}
           initial={sheet.item}
           isNew={sheet.isNew}
+          allItems={items}
           onClose={() => setSheet(null)}
           onSave={saveItem}
           onDelete={() => deleteItem(sheet.item.id)}
+        />
+      )}
+
+      {showPomodoro && (
+        <PomodoroPanel
+          record={pomodoro}
+          now={now}
+          presetMinutes={pomodoro.presetMinutes}
+          onPreset={(minutes) => setPomodoro((prev) => ({ ...prev, presetMinutes: clampPreset(minutes) }))}
+          onStart={() => startFocus(pomodoro.presetMinutes)}
+          onPause={pauseFocus}
+          onResume={resumeFocus}
+          onComplete={completeFocus}
+          onStop={stopFocus}
+          onClose={() => setShowPomodoro(false)}
         />
       )}
 

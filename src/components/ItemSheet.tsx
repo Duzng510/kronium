@@ -9,11 +9,13 @@ import {
   isValidTime,
   reminderLabel,
 } from "../time";
+import { colorFor, existingGroups, ITEM_COLORS } from "../theme";
 import { CloseIcon, TrashIcon } from "./icons";
 
 interface Props {
   initial: ScheduleItem;
   isNew: boolean;
+  allItems: ScheduleItem[];
   onClose: () => void;
   onSave: (item: ScheduleItem) => void;
   onDelete: () => void;
@@ -32,9 +34,11 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
   );
 }
 
-export function ItemSheet({ initial, isNew, onClose, onSave, onDelete }: Props) {
+export function ItemSheet({ initial, isNew, allItems, onClose, onSave, onDelete }: Props) {
   const [draft, setDraft] = useState<ScheduleItem>(initial);
   const [armDelete, setArmDelete] = useState(false);
+  const groups = existingGroups(allItems);
+  const activeColor = colorFor(draft.colorId);
 
   const patch = (changes: Partial<ScheduleItem>) => setDraft((prev) => ({ ...prev, ...changes }));
 
@@ -68,6 +72,7 @@ export function ItemSheet({ initial, isNew, onClose, onSave, onDelete }: Props) 
       ...draft,
       title: draft.title.trim(),
       note: draft.note.trim(),
+      group: draft.group.trim().slice(0, 24),
       daysOfWeek: [...draft.daysOfWeek].sort((a, b) => a - b),
     });
   };
@@ -88,6 +93,7 @@ export function ItemSheet({ initial, isNew, onClose, onSave, onDelete }: Props) 
         }}
         className="animate-sheet-in relative mx-auto flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-line bg-surface"
       >
+        <span aria-hidden="true" className={`absolute inset-x-0 top-0 z-10 h-1 ${activeColor.dot}`} />
         <header className="relative flex shrink-0 items-center gap-3 border-b border-line px-5 pb-4 pt-5">
           <span className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-line" />
           <h2 className="text-base font-semibold">{isNew ? "Thêm mục lịch" : "Sửa mục lịch"}</h2>
@@ -111,6 +117,46 @@ export function ItemSheet({ initial, isNew, onClose, onSave, onDelete }: Props) 
               placeholder="Ví dụ: Học Tiếng Anh"
               maxLength={120}
             />
+          </Field>
+
+          <Field label={`Màu · ${activeColor.name}`}>
+            <div role="group" aria-label="Chọn màu cho mục" className="grid grid-cols-4 gap-2">
+              {ITEM_COLORS.map((color) => {
+                const selected = color.id === draft.colorId;
+                return (
+                  <button
+                    key={color.id}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={`Màu ${color.name}`}
+                    onClick={() => patch({ colorId: color.id })}
+                    className={`flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border px-1 transition-colors ${
+                      selected ? `${color.edge} ${color.tint}` : "border-line bg-raised"
+                    }`}
+                  >
+                    <span className={`h-2.5 w-8 rounded-full ${color.dot}`} />
+                    <span className="text-[10px] leading-none text-muted">{color.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
+
+          <Field label="Nhãn nhóm (tuỳ chọn)">
+            <input
+              className={inputClass}
+              aria-label="Nhãn nhóm"
+              list="kronium-group-suggestions"
+              value={draft.group}
+              onChange={(event) => patch({ group: event.target.value })}
+              placeholder="Ví dụ: Môn chính, Học thêm, Thể dục"
+              maxLength={24}
+            />
+            <datalist id="kronium-group-suggestions">
+              {groups.map((group) => (
+                <option key={group} value={group} />
+              ))}
+            </datalist>
           </Field>
 
           <Field label="Thứ lặp lại" hint={daysError}>
