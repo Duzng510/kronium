@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Thời gian biểu ngoại tuyến cho Android, bọc bằng Capacitor với thông báo nền đúng giờ.",
+  "description": "Offline weekly schedule planner for Android, wrapped in Capacitor with on-time background alerts.",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",

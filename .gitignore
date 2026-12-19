@@ -4,7 +4,7 @@ dist/
 *.local
 *.log
 
-# Android: chỉ bỏ qua output build, GIỮ LẠI thư mục android/ để CI build được.
+# Android: ignore build output only, KEEP the android/ directory so CI can build.
 android/**/build/
 android/.gradle/
 android/.idea/
