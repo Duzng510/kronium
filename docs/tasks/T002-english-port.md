@@ -1,6 +1,7 @@
 # T002: Port repo text to English, keep the UI Vietnamese
 
-- **Status:** REVIEW
+- **Status:** DONE
+- **Landed:** `main` @ `5df25477eefc4e6bcef44bb8496593b7466e3092` (PR #2, merged 2026-12-20)
 - **Branch:** `docs/t002-english-port` **Profile:** service (Vite web app wrapped by Capacitor) **Depends:** none
 - **Agent scope:** push the branch, open the PR and merge it on the user's standing request in this task
 - **PR:** <https://github.com/Duzng510/kronium/pull/2>
@@ -61,5 +62,6 @@ sees stays Vietnamese. The repo becomes readable to a stranger without changing 
 
 ## Done when
 
-Gate green, the bundle UI diff empty, the PR merged into `main` and this row flipped to `DONE` with the
-merge sha.
+Gate green, the bundle UI diff empty, the PR merged into `main`, and this row flipped to `DONE`. All four
+are met: `tsc` + `build` exit 0, 197 UI runs identical, PR #2 merged at the sha above, row flipped in the
+same commit that records it, and the merged branch deleted.
