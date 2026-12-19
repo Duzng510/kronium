@@ -108,7 +108,7 @@ export default function App() {
     }
   }, [boot.origin, pushToast]);
 
-  // Lưu + bấm lại báo thức mỗi lần lịch thay đổi (thêm / sửa / xóa / bật-tắt / import).
+  // Persist and re-arm the alerts whenever the schedule changes (add / edit / delete / toggle / import).
   useEffect(() => {
     saveItems(items);
     let ignored = false;
@@ -120,7 +120,8 @@ export default function App() {
     };
   }, [items, pushToast]);
 
-  // Pomodoro đếm theo đồng hồ thật: mở app sau 2 giờ vẫn đúng pha, thống kê vẫn được ghi.
+  // Pomodoro counts against the real wall clock: reopening the app two hours later still lands on the
+  // right phase and the session is still written to the stats.
   useEffect(() => {
     const result = rollForward(pomodoro, now.getTime());
     if (result.record.session === pomodoro.session && !result.breakFinished) return;
@@ -136,7 +137,7 @@ export default function App() {
     saveRecord(pomodoro);
   }, [pomodoro]);
 
-  // Mỗi lần pha đổi (bắt đầu / tiếp tục / nghỉ) thì đặt lại báo thức một lần lúc endsAt.
+  // Every phase change (start / resume / break) re-arms the single alert that fires at endsAt.
   useEffect(() => {
     const session = pomodoro.session;
     if (!session || session.endsAt === null) {

@@ -6,7 +6,7 @@ export const DEFAULT_COLOR_ID = 0;
 export interface ItemColor {
   id: number;
   name: string;
-  /** Class Tailwind chữ — phải là chuỗi tĩnh để bộ quét của Tailwind v4 sinh ra utility. */
+  /** Tailwind text class — must be a static string so the Tailwind v4 scanner emits the utility. */
   text: string;
   dot: string;
   tint: string;
@@ -14,7 +14,7 @@ export interface ItemColor {
   stroke: string;
 }
 
-/** Bảng 8 màu cố định, khớp biến thể --color-c0..c7 trong `src/index.css`. */
+/** Fixed 8-color palette, matching the --color-c0..c7 variables in `src/index.css`. */
 export const ITEM_COLORS: readonly ItemColor[] = [
   { id: 0, name: "Xanh dương", text: "text-c0", dot: "bg-c0", tint: "bg-c0/10", edge: "border-c0/45", stroke: "stroke-c0" },
   { id: 1, name: "Tím", text: "text-c1", dot: "bg-c1", tint: "bg-c1/10", edge: "border-c1/45", stroke: "stroke-c1" },
@@ -36,7 +36,7 @@ export function colorFor(colorId: number): ItemColor {
   return ITEM_COLORS[clampColorId(colorId)] ?? ITEM_COLORS[DEFAULT_COLOR_ID];
 }
 
-/** Nhãn group khác nhau đang có trong lịch, theo thứ tự xuất hiện đầu tiên. */
+/** The distinct group labels present in the schedule, in order of first appearance. */
 export function existingGroups(items: ScheduleItem[]): string[] {
   const seen = new Set<string>();
   const groups: string[] = [];

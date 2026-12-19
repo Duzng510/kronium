@@ -12,7 +12,7 @@
   --color-danger: #ff6f6f;
   --color-success: #4ade80;
 
-  /* Bảng màu mục lịch — giữ khớp ITEM_COLORS trong src/theme.ts. */
+  /* Schedule item palette — keep in sync with ITEM_COLORS in src/theme.ts. */
   --color-c0: #56c8ff;
   --color-c1: #b39cff;
   --color-c2: #ffc46b;
@@ -53,7 +53,7 @@
   }
 }
 
-/* Tai thỏ / navbar / gesture bar của Android. */
+/* Android ear / navbar / gesture bar insets. */
 @utility pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
