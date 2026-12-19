@@ -3,7 +3,7 @@ import { DEFAULT_COLOR_ID, clampColorId } from "./theme";
 import { MAX_SLOT_NUMBER, endsAfterStart, isValidTime } from "./time";
 
 export const STORAGE_KEY = "kronium:v2:items";
-/** Bản v1 không còn được ghi nữa, chỉ đọc một lần để migrate. */
+/** The v1 schema is no longer written; it is read once to migrate. */
 export const LEGACY_STORAGE_KEY = "kronium:v1:items";
 export const EXPORT_APP = "kronium";
 export const EXPORT_VERSION = 2;
@@ -50,7 +50,7 @@ export function createBlankItem(slotNumber: number): ScheduleItem {
   };
 }
 
-/** Ép một object chưa tin cậy về đúng schema; trả về lý do nếu không thể. */
+/** Force an untrusted object into the schema; return the reason when that is not possible. */
 export function coerceItem(raw: unknown, index: number): { item: ScheduleItem } | { error: string } {
   if (!isRecord(raw)) return { error: `Mục thứ ${index + 1} không phải object.` };
 
@@ -95,8 +95,8 @@ export function coerceItem(raw: unknown, index: number): { item: ScheduleItem } 
 }
 
 /**
- * slotNumber phải là số dương, duy nhất, vì nó sinh ra notification ID.
- * Mục thiếu số hoặc trùng số sẽ được cấp lại số nhỏ nhất còn trống.
+ * slotNumber must be a positive, unique number because it generates the notification ID.
+ * An item with a missing or duplicated number is issued the lowest free one.
  */
 function normalizeSlots(items: ScheduleItem[]): { items: ScheduleItem[]; reassigned: number } {
   const used = new Set<number>();
@@ -181,8 +181,8 @@ export interface LoadReport {
 }
 
 /**
- * Ưu tiên key v2. Nếu chỉ có key v1 thì migrate một chiều sang v2 và GIỮ LẠI v1
- * để bản app cũ vẫn đọc được dữ liệu cũ. Đã migrate thì không seed lại.
+ * The v2 key wins. If only the v1 key exists, migrate one way into v2 and KEEP v1 so an older
+ * app build can still read its data. Never re-seed once a migration has happened.
  */
 export function loadItems(): LoadReport {
   let stored: string | null = null;
@@ -213,7 +213,7 @@ export function saveItems(items: ScheduleItem[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   } catch {
-    // Hết chỗ lưu hoặc WebView chặn localStorage: app vẫn chạy, chỉ mất tính bền vững.
+    // Out of storage, or the WebView blocks localStorage: the app keeps running, only persistence is lost.
   }
 }
 
@@ -236,7 +236,7 @@ export interface ImportResult {
   error: string | null;
 }
 
-/** Parse JSON người dùng chọn/điền; chấp nhận file v1 lẫn v2 và tự gán lại slotNumber bị thiếu/trùng. */
+/** Parse the JSON the user picked or typed in; accepts v1 and v2 files and re-assigns missing/duplicate slotNumbers. */
 export function parseImport(input: string): ImportResult {
   const empty: ImportResult = { items: [], warnings: [], error: null };
   let parsed: unknown;

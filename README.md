@@ -1,74 +1,80 @@
 # Kronium
 
-Thời gian biểu lặp theo thứ trong tuần kèm bộ hẹn giờ Pomodoro, chạy hoàn toàn ngoại tuyến trên Android.
-Dữ liệu nằm trong `localStorage` của máy, báo thức do hệ thống Android bắn nên vẫn chạy khi app bị đóng.
+A weekly-recurring schedule planner with a Pomodoro timer, running fully offline on Android.
+Data lives in the device's `localStorage`; the alerts are fired by Android itself, so they still go
+off when the app is closed.
 
 - `appName = Kronium`, `appId = com.duzng.kronium`
 - Notification channel: `kronium-alerts`
-- Stack: Vite + React + TypeScript + Tailwind v4, bọc bằng Capacitor (`@capacitor/local-notifications`)
+- Stack: Vite + React + TypeScript + Tailwind v4, wrapped by Capacitor (`@capacitor/local-notifications`)
+- The UI is Vietnamese-only. On-screen labels are quoted below exactly as the app renders them.
 
-## Chạy trên trình duyệt
+## Run in the browser
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Trên trình duyệt không có quyền thông báo thật: app chạy chế độ web preview và mô phỏng thông báo bằng
-toast ngay trên màn hình.
+A browser has no real notification permission: the app runs in web preview mode and simulates
+notifications with a toast on screen.
 
-## Chạy trên điện thoại
+## Run on the phone
 
 ```bash
-npm run build          # tạo dist/
-npx cap sync android   # chép dist/ vào android/app/src/main/assets/public
+npm run build          # emits dist/
+npx cap sync android   # copies dist/ into android/app/src/main/assets/public
 cd android && ./gradlew assembleDebug
 ```
 
-Cần Android SDK (Android Studio hoặc `cmdline-tools`). Nếu không muốn cài SDK, dùng workflow CI bên dưới.
+Requires the Android SDK (Android Studio or `cmdline-tools`). If you would rather not install the SDK,
+use the CI workflow below.
 
-## Build APK bằng GitHub Actions
+## Build the APK with GitHub Actions
 
-`.github/workflows/build-apk.yml` chạy mỗi lần push vào `main` (và chạy tay được qua
+`.github/workflows/build-apk.yml` runs on every push to `main` (and can be triggered manually via
 *Actions → Build APK → Run workflow*):
 
 `npm ci` → `npm run build` → `npx cap sync android` → `./gradlew assembleDebug` → upload artifact
-`tên: kronium-apk`.
+`name: kronium-apk`.
 
-Tải `app-debug.apk` từ mục **Artifacts** của run, cài trực tiếp lên máy.
+Download `app-debug.apk` from the run's **Artifacts** section and install it directly on the device.
 
-## Sau khi cài lên máy
+## After installing on the device
 
-1. **Thông tin ứng dụng → Pin → Không hạn chế.** Bỏ qua bước này thì Android có thể hoãn báo thức khi app
-   chạy nền.
-2. Cấp quyền **thông báo**, và quyền **báo thức chính xác / Alarms & reminders** nếu máy hỏi.
-3. Mở app, vào **Cài đặt / Báo thức** → bấm **Test thông báo sau 5 giây** để xác nhận, rồi
+1. **App info → Pin → Unrestricted.** Skipping this lets Android defer the alerts while the app runs
+   in the background.
+2. Grant the **notification** permission, plus **exact alarms / Alarms & reminders** if the device asks.
+3. Open the app, go to **Cài đặt / Báo thức** → press **Test thông báo sau 5 giây** to confirm, then
    **Đồng bộ lại báo thức**.
 
-## Dữ liệu
+## Data
 
-Key `kronium:v2:items`. Mỗi mục gồm `id`, `slotNumber` (duy nhất, sinh notification ID
-`1000 + slotNumber * 10 + thứ`), `title`, `daysOfWeek` (0 = CN … 6 = T7), `startTime`, `endTime`,
-`remindBeforeMinutes` (0–1439), `note`, `enabled`, `colorId` (0–7, index vào bảng màu cố định),
-`group` (nhãn tự do, tối đa 24 ký tự, rỗng = chưa phân loại).
+Key `kronium:v2:items`. Each item holds `id`, `slotNumber` (unique, generates the notification ID
+`1000 + slotNumber * 10 + weekday`), `title`, `daysOfWeek` (0 = Sunday … 6 = Saturday), `startTime`,
+`endTime`, `remindBeforeMinutes` (0–1439), `note`, `enabled`, `colorId` (0–7, an index into the fixed
+palette), `group` (free-form label, at most 24 characters, empty = unclassified).
 
-Lần mở app đầu tiên trên bản mới, dữ liệu đọc từ `kronium:v1:items`, điền `colorId = 0` / `group = ""`
-rồi ghi sang key v2; **key v1 vẫn giữ nguyên** nên `slotNumber` — và toàn bộ lịch báo thức — không đổi.
+The first time the app opens on a new build, data is read from `kronium:v1:items`, filled with
+`colorId = 0` / `group = ""` and written to the v2 key; **the v1 key is left untouched**, so
+`slotNumber` — and the whole alert schedule — stays the same.
 
-Export/Import JSON mang `version: 2`; mở file `version: 1` vẫn chạy, thiếu `slotNumber` hoặc trùng số thì
-gán lại. Ba mục mẫu chỉ được nạp khi cả hai key chưa từng tồn tại; xoá hết lịch thì app không tự nạp lại.
+Export/Import JSON carries `version: 2`; opening a `version: 1` file still works, and a missing or
+duplicated `slotNumber` is re-assigned. The three sample items load only when neither key has ever
+existed; delete every entry and the app will not re-seed itself.
 
-Khoá thông báo: `999` cho nút test, `950` cho pomodoro, `>= 1000` cho lịch trình.
+Notification ids: `999` for the test button, `950` for pomodoro, `>= 1000` for the schedule.
 
 ## Pomodoro
 
-Key riêng `kronium:v1:pomodoro`, không chung với lịch trình. Phiên chạy theo đồng hồ wall-clock
-(`endsAt`), nên đồng hồ vẫn đúng khi app bị đóng và tự bù sang pha nghỉ khi mở lại. Preset cố định
-15/25/50 phút, nghỉ ngắn 5 phút, nghỉ dài 15 phút sau mỗi 4 phiên; kết thúc nghỉ là về trạng thái rảnh.
-Thống kê số phiên và số phút theo ngày của máy, giữ 60 ngày gần nhất. Hết phiên hoặc hết giờ nghỉ, app
-bắn thông báo `950` — trên Android thì chạy cả khi app bị đóng.
+Its own key `kronium:v1:pomodoro`, separate from the schedule. Sessions advance on the wall clock
+(`endsAt`), so the timer stays correct while the app is closed and rolls forward into the break phase
+when reopened. Fixed presets of 15/25/50 minutes, a 5-minute short break, a 15-minute long break after
+every 4 sessions; once a break ends the timer returns to idle. Stats count sessions and minutes per
+device-local day and keep the last 60 days. When a session or a break ends the app fires notification
+`950` — on Android that happens even with the app closed.
 
-## Kiểm tra
+## Checks
 
 ```bash
 npx tsc --noEmit

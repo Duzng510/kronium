@@ -1,21 +1,21 @@
 export interface ScheduleItem {
   id: string;
-  /** Số thứ tự tự tăng, duy nhất — dùng làm gốc sinh notification ID 32-bit. */
+  /** Auto-incrementing, unique number — the base for generating the 32-bit notification ID. */
   slotNumber: number;
   title: string;
-  /** 0 = Chủ nhật, 1 = Thứ hai ... 6 = Thứ bảy (chuẩn `Date.getDay()`). */
+  /** 0 = Sunday, 1 = Monday ... 6 = Saturday (`Date.getDay()` convention). */
   daysOfWeek: number[];
-  /** "HH:mm" — giờ bắt đầu. */
+  /** "HH:mm" — start time. */
   startTime: string;
-  /** "HH:mm" — giờ kết thúc, luôn lớn hơn startTime. */
+  /** "HH:mm" — end time, always greater than startTime. */
   endTime: string;
-  /** 0..1439 — 0 nghĩa là báo đúng giờ bắt đầu. */
+  /** 0..1439 — 0 means alert exactly at the start time. */
   remindBeforeMinutes: number;
   note: string;
   enabled: boolean;
-  /** 0..7 — index vào `ITEM_COLORS`; không bao giờ là hex tự do. */
+  /** 0..7 — index into `ITEM_COLORS`; never a free-form hex. */
   colorId: number;
-  /** Nhãn nhóm tự do, tối đa 24 ký tự, rỗng = chưa phân loại. */
+  /** Free-form group label, up to 24 characters, empty = unclassified. */
   group: string;
 }
 
@@ -31,13 +31,13 @@ export type PomodoroPhase = "work" | "short" | "long";
 
 export interface PomodoroSession {
   phase: PomodoroPhase;
-  /** Độ dài pha theo phút. */
+  /** Length of the phase in minutes. */
   lengthMinutes: number;
-  /** Preset phiên làm việc người dùng chọn, để nối pha sau khi nghỉ. */
+  /** The work-session preset the user chose, so the next phase can be chained after the break. */
   presetMinutes: number;
-  /** epoch ms pha kết thúc khi đang chạy; null khi đang tạm dừng. */
+  /** epoch ms at which the running phase ends; null while paused. */
   endsAt: number | null;
-  /** ms còn lại khi tạm dừng; null khi đang chạy. */
+  /** ms left while paused; null while running. */
   pausedRemainingMs: number | null;
 }
 
@@ -48,10 +48,10 @@ export interface PomodoroDayStat {
 
 export interface PomodoroRecord {
   session: PomodoroSession | null;
-  /** Số phiên làm việc đã xong liền kề (0..3) — nghỉ dài kích hoạt ở phiên thứ 4. */
+  /** Number of consecutive completed work sessions (0..3) — the long break triggers on the 4th. */
   cycle: number;
-  /** Độ dài phiên làm việc người dùng chọn gần nhất, chỉ định bởi `PRESET_MINUTES`. */
+  /** The most recent work-session length the user chose, constrained by `PRESET_MINUTES`. */
   presetMinutes: number;
-  /** Key "YYYY-MM-DD" giờ máy-local -> tổng kết ngày. */
+  /** Machine-local "YYYY-MM-DD" key -> daily rollup. */
   days: Record<string, PomodoroDayStat>;
 }

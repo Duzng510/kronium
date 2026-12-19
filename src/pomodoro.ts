@@ -22,7 +22,7 @@ export function emptyRecord(): PomodoroRecord {
   return { session: null, cycle: 0, presetMinutes: DEFAULT_PRESET_MINUTES, days: {} };
 }
 
-/** Key ngày theo giờ máy, không dùng UTC vì thống kê tính theo "ngày của người dùng". */
+/** Day key in machine-local time, not UTC, because the stats count "the user's day". */
 export function dayKey(value: Date): string {
   const month = String(value.getMonth() + 1).padStart(2, "0");
   const day = String(value.getDate()).padStart(2, "0");
@@ -45,7 +45,7 @@ export function isPaused(session: PomodoroSession): boolean {
   return session.endsAt === null;
 }
 
-/** mm:ss, làm tròn lên để giây cuối không hiển thị 0:00 sớm hơn thực tế. */
+/** mm:ss, rounded up so the last second does not show 0:00 earlier than reality. */
 export function clockText(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
@@ -93,15 +93,16 @@ function addStat(days: Record<string, PomodoroDayStat>, stampMs: number, minutes
 
 export interface RollResult {
   record: PomodoroRecord;
-  /** Số phiên làm việc được ghi nhận trong lần chạy này (0 nếu không có gì chuyển pha). */
+  /** Work sessions credited by this run (0 when nothing changed phase). */
   committed: number;
-  /** true khi một pha nghỉ vừa kết thúc và máy trở về trạng thái rảnh. */
+  /** true when a break phase just ended and the machine returned to the idle state. */
   breakFinished: boolean;
 }
 
 /**
- * Đồng bộ trạng thái với đồng hồ wall-clock. Chạy mỗi lần mở app hoặc mỗi tick:
- * phiên đã hết hạn được ghi nhận và tự nối sang pha nghỉ, kể cả khi app bị đóng suốt 2 giờ.
+ * Bring the state in line with the wall clock. Runs on every app open and every tick:
+ * an expired session is credited and rolls on into its break phase, even after the app sat
+ * closed for two hours.
  */
 export function rollForward(input: PomodoroRecord, nowMs: number): RollResult {
   let record: PomodoroRecord = { ...input, days: { ...input.days } };
@@ -137,11 +138,11 @@ export function rollForward(input: PomodoroRecord, nowMs: number): RollResult {
 }
 
 export interface CompleteResult extends RollResult {
-  /** Phiên làm việc bị cắt sớm, đã ghi nhận theo số phút thực chạy. */
+  /** A work session cut short, credited by the minutes actually run. */
   early: boolean;
 }
 
-/** "Hoàn tất sớm": ghi nhận phần phút đã thực chạy rồi chuyển sang pha nghỉ. */
+/** "Hoàn tất sớm": credit the minutes actually run, then move into the break phase. */
 export function completeNow(input: PomodoroRecord, nowMs: number): CompleteResult {
   const session = input.session;
   if (!session || session.phase !== "work") {
@@ -175,7 +176,7 @@ export function statFor(record: PomodoroRecord, value: Date): PomodoroDayStat {
   return record.days[dayKey(value)] ?? { sessions: 0, minutes: 0 };
 }
 
-/** Chuỗi "YYYY-MM-DD" so sánh được theo từ điển nên cắt ngày cũ cũng bằng thứ tự đó. */
+/** "YYYY-MM-DD" strings sort lexicographically, so old days are pruned by that same order. */
 export function pruneDays(days: Record<string, PomodoroDayStat>, now: Date): Record<string, PomodoroDayStat> {
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - (STAT_RETENTION_DAYS - 1));
@@ -246,6 +247,6 @@ export function saveRecord(record: PomodoroRecord): void {
     const pruned = { ...record, days: pruneDays(record.days, new Date()) };
     localStorage.setItem(POMODORO_KEY, JSON.stringify(pruned));
   } catch {
-    // Không lưu được thì pomodoro vẫn chạy trong phiên hiện tại.
+    // If nothing can be stored, pomodoro still runs for the current session.
   }
 }

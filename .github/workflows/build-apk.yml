@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # android/variables.gradle: compileSdk/targetSdk 37, AGP 9.4.1 (khai báo
-      # org.gradle.jvm.version = 17) và Gradle wrapper 9.8.2 (chạy tới Java 27).
+      # android/variables.gradle: compileSdk/targetSdk 37, AGP 9.4.1 (declares
+      # org.gradle.jvm.version = 17) and Gradle wrapper 9.8.2 (runs up to Java 27).
       JAVA_VERSION: "21"
 
     steps:
@@ -31,7 +31,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          # @capacitor/cli 9 khai báo engines.node >= 24.0.0 (Vite 8 cũng nhận).
+          # @capacitor/cli 9 declares engines.node >= 24.0.0 (Vite 8 accepts it too).
           node-version: 24
           cache: npm
 
@@ -63,12 +63,12 @@ jobs:
             if [ -x "$candidate" ]; then MANAGER="$candidate"; break; fi
           done
           if [ -z "$MANAGER" ]; then
-            echo "::notice::Không tìm thấy sdkmanager, dựa vào AGP tự tải component."
+            echo "::notice::sdkmanager not found, relying on AGP to download the components."
             exit 0
           fi
           yes | "$MANAGER" --licenses >/dev/null 2>&1 || true
-          "$MANAGER" "platforms;android-${API}" || echo "::warning::Không cài sẵn platforms;android-${API}"
-          "$MANAGER" "build-tools;${API}.0.0" || echo "::warning::Không cài sẵn build-tools;${API}.0.0"
+          "$MANAGER" "platforms;android-${API}" || echo "::warning::Could not pre-install platforms;android-${API}"
+          "$MANAGER" "build-tools;${API}.0.0" || echo "::warning::Could not pre-install build-tools;${API}.0.0"
 
       - name: Make gradlew executable
         run: chmod +x android/gradlew

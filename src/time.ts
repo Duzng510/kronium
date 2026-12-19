@@ -2,19 +2,19 @@ import type { ScheduleItem } from "./types";
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-/** Nhãn theo số thứ JS: 0 = CN ... 6 = T7. */
+/** Labels keyed by JS day number: 0 = CN ... 6 = T7. */
 export const DAY_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
-/** Thứ tự hiển thị tab trong app: T2 → CN. */
+/** Tab order shown in the app: Monday -> Sunday. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-/** id = 1000 + slotNumber * 10 + jsDay, phải < 2^31 - 1 nên slot tối đa là 214748264. */
+/** id = 1000 + slotNumber * 10 + jsDay, and it must stay < 2^31 - 1, so the slot ceiling is 214748264. */
 export const MAX_SLOT_NUMBER = 214_748_264;
 
-/** Notification dành riêng cho nút "Test thông báo". */
+/** Notification reserved for the "Test thông báo sau 5 giây" button. */
 export const TEST_NOTIFICATION_ID = 999;
 
-/** Notification của lịch trình bắt đầu từ ID này. */
+/** Schedule notifications start at this ID. */
 export const SCHEDULED_ID_BASE = 1000;
 
 export function isValidTime(value: string): boolean {
@@ -51,19 +51,19 @@ export function formatClock(value: Date): string {
 }
 
 export interface FireSlot {
-  /** Chuẩn Capacitor: Chủ nhật = 1 ... Thứ bảy = 7. */
+  /** Capacitor convention: Sunday = 1 ... Saturday = 7. */
   weekday: number;
   hour: number;
   minute: number;
-  /** Thứ JS (0..6) sau khi trừ bớt thời gian nhắc — có thể lùi sang hôm trước. */
+  /** JS day (0..6) after subtracting the reminder lead — may step back into the previous day. */
   adjustedJsDay: number;
-  /** true khi giờ báo rơi vào ngày hôm trước ngày diễn ra. */
+  /** true when the alert time lands on the day before the occurrence. */
   crossedMidnight: boolean;
 }
 
 /**
- * Giờ báo = giờ bắt đầu - remindBeforeMinutes, quy về khung 00:00–23:59 và dịch
- * thứ tương ứng khi lùi qua nửa đêm (00:05 trừ 10 phút -> 23:55 ngày hôm trước).
+ * Alert time = startTime - remindBeforeMinutes, folded back into the 00:00-23:59 frame and shifted
+ * to the matching weekday when it crosses midnight (00:05 minus 10 minutes -> 23:55 the day before).
  */
 export function computeFireSlot(
   item: Pick<ScheduleItem, "startTime" | "remindBeforeMinutes">,
@@ -106,7 +106,7 @@ export function startOfDay(value: Date): Date {
   return copy;
 }
 
-/** Mọi lần diễn ra trong `horizonDays` ngày tới (tính cả hôm nay), sắp xếp theo giờ bắt đầu. */
+/** Every occurrence within the next `horizonDays` days (today included), sorted by start time. */
 export function listOccurrences(
   items: ScheduleItem[],
   now: Date,

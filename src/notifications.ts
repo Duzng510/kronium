@@ -19,7 +19,7 @@ const TEST_DELAY_MS = 5000;
 
 export const isNative = Capacitor.isNativePlatform();
 
-/** Thứ JS (0 = CN) -> Weekday của Capacitor (CN = 1 ... T7 = 7). */
+/** JS day (0 = Sunday) -> Capacitor's Weekday (Sunday = 1 ... Saturday = 7). */
 const WEEKDAY_BY_JS_DAY: readonly Weekday[] = [
   Weekday.Sunday,
   Weekday.Monday,
@@ -33,7 +33,7 @@ const WEEKDAY_BY_JS_DAY: readonly Weekday[] = [
 export interface NotificationStatus {
   native: boolean;
   display: PermissionState;
-  /** null khi plugin không có API kiểm tra báo thức chính xác. */
+  /** null when the plugin exposes no API for checking exact alarms. */
   exactAlarm: PermissionState | null;
   hint: string | null;
 }
@@ -54,7 +54,7 @@ async function tryCall<T>(call: () => Promise<T>): Promise<T | null> {
 type Notifier = (title: string, body: string) => void;
 let webNotifier: Notifier | null = null;
 
-/** App đăng ký toast để chế độ web preview vẫn "nhìn thấy" thông báo. */
+/** The app registers a toast so the web preview mode still "sees" the notifications. */
 export function setWebNotifier(notifier: Notifier | null): void {
   webNotifier = notifier;
 }
@@ -117,7 +117,7 @@ function bodyFor(item: ScheduleItem, jsDay: number): string {
   return `${item.startTime} - ${item.endTime} · ${dayLabel(jsDay)}${group}${note}`;
 }
 
-/** Mỗi (mục đang bật × một thứ) là một notification lặp theo tuần. */
+/** Every (enabled item x one weekday) becomes a single weekly-repeating notification. */
 export function buildScheduledNotifications(items: ScheduleItem[]): LocalNotificationSchema[] {
   const scheduled: LocalNotificationSchema[] = [];
   for (const item of items) {
@@ -142,9 +142,9 @@ export function buildScheduledNotifications(items: ScheduleItem[]): LocalNotific
 }
 
 /**
- * Hủy notification cũ rồi đặt lại theo lịch hiện tại.
- * Chỉ hủy id >= 1000 để ID 999 (nút test) không bị mất giữa chừng.
- * Trả về lời nhắc cho người dùng, hoặc null khi mọi thứ ổn.
+ * Cancel the previous alerts, then schedule again against the current plan.
+ * Only ids >= 1000 are cancelled so the test button's id 999 is never dropped mid-flight.
+ * Returns a reminder for the user, or null when everything is fine.
  */
 export async function syncNotifications(items: ScheduleItem[]): Promise<string | null> {
   if (!isNative) return null;
@@ -206,8 +206,8 @@ export async function openExactAlarmSettings(): Promise<string | null> {
 }
 
 /**
- * ID riêng cho pomodoro. Nằm dưới SCHEDULED_ID_BASE nên `syncNotifications` không quét mất,
- * khác TEST_NOTIFICATION_ID (999) nên nút test không giẫm lên phiên đang chạy.
+ * Pomodoro's own id. It sits below SCHEDULED_ID_BASE so `syncNotifications` never sweeps it away,
+ * and it differs from TEST_NOTIFICATION_ID (999) so the test button cannot step on a running session.
  */
 export const POMODORO_NOTIFICATION_ID = 950;
 
@@ -219,7 +219,7 @@ function focusAlertText(session: PomodoroSession): { title: string; body: string
 
 let focusWebTimer: number | null = null;
 
-/** Đặt một báo thức một lần lúc phiên/paus nghỉ kết thúc; chạy được cả khi app bị đóng. */
+/** Arm a one-shot alert for the end of a work or break phase; it still fires when the app is closed. */
 export async function scheduleFocusAlert(session: PomodoroSession): Promise<string | null> {
   if (session.endsAt === null) return cancelFocusAlert();
   const { title, body } = focusAlertText(session);

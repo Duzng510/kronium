@@ -6,7 +6,7 @@ interface Props {
   onSelect: (group: string | null) => void;
 }
 
-/** Bộ lọc theo nhãn nhóm; `null` nghĩa là hiện tất cả. */
+/** Filter by group label; `null` means show everything. */
 export function GroupChips({ groups, active, counts, total, onSelect }: Props) {
   if (groups.length === 0) return null;
 
