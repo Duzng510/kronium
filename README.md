@@ -65,6 +65,10 @@ existed; delete every entry and the app will not re-seed itself.
 
 Notification ids: `999` for the test button, `950` for pomodoro, `>= 1000` for the schedule.
 
+Theme preference is `kronium:v1:theme` (`auto` | `light` | `dark`, default `auto`); `auto` follows the
+device dark-mode setting and re-reads it while the app is open. The switch is under
+**Cài đặt / Báo thức → Giao diện**. The schedule keys above are untouched by it.
+
 ## Pomodoro
 
 Its own key `kronium:v1:pomodoro`, separate from the schedule. Sessions advance on the wall clock

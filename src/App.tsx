@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import type { PomodoroRecord, ScheduleItem, ToastMessage } from "./types";
 import { DAY_LABELS, formatClock } from "./time";
 import { existingGroups } from "./theme";
+import type { ThemePreference } from "./appearance";
+import { loadThemePreference, resolveTheme, saveThemePreference } from "./appearance";
 import {
   LEGACY_STORAGE_KEY,
   STORAGE_KEY,
@@ -69,6 +71,7 @@ export default function App() {
   const [sheet, setSheet] = useState<{ item: ScheduleItem; isNew: boolean } | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showPomodoro, setShowPomodoro] = useState(false);
+  const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
   const [pomodoro, setPomodoro] = useState<PomodoroRecord>(() => loadRecord());
   const [status, setStatus] = useState<NotificationStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,6 +87,23 @@ export default function App() {
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
+
+  const changeTheme = useCallback((preference: ThemePreference) => {
+    setThemePref(preference);
+    saveThemePreference(preference);
+  }, []);
+
+  // Layout effect, not effect: the attribute has to be in place before the browser paints, or a
+  // light-theme user gets a frame of the dark ground.
+  useLayoutEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      document.documentElement.dataset.theme = resolveTheme(themePref, media.matches);
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [themePref]);
 
   useEffect(() => {
     setWebNotifier((title, body) => pushToast(title, body));
@@ -388,6 +408,8 @@ export default function App() {
           <SettingsPanel
             status={status}
             busy={busy}
+            theme={themePref}
+            onThemeChange={changeTheme}
             onTest={handleTest}
             onResync={handleResync}
             onExport={handleExport}

@@ -25,6 +25,32 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
 }
 
+/* Light theme. Unlayered on purpose: author styles outside @layer beat the @theme defaults in
+   @layer theme, so every `var(--color-*)` utility follows without a component change. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-ground: #f1f4f8;
+  --color-surface: #ffffff;
+  --color-raised: #e6ebf1;
+  --color-line: #d2dae4;
+  --color-ink: #101720;
+  --color-muted: #566372;
+  --color-accent: #0b6ca6;
+  --color-accent-ink: #ffffff;
+  --color-danger: #b3271e;
+  --color-success: #167a45;
+
+  --color-c0: #0d6e9e;
+  --color-c1: #6b3ab8;
+  --color-c2: #8a6100;
+  --color-c3: #1a7a45;
+  --color-c4: #b02a6b;
+  --color-c5: #b04d18;
+  --color-c6: #14705f;
+  --color-c7: #3b5ba9;
+}
+
 @layer base {
   html,
   body,
@@ -50,6 +76,12 @@
 
   input[type="time"]::-webkit-calendar-picker-indicator {
     filter: invert(1);
+  }
+
+  /* `color-scheme: light` already renders the native icon dark, so the dark-only invert would
+     flip it back onto a light glyph. */
+  :root[data-theme="light"] input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: none;
   }
 }
 

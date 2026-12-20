@@ -1,10 +1,13 @@
 import type { NotificationStatus } from "../notifications";
+import type { ThemePreference } from "../appearance";
 import { isNative } from "../notifications";
 import { BellIcon, ExportIcon, ImportIcon, RefreshIcon } from "./icons";
 
 interface Props {
   status: NotificationStatus | null;
   busy: boolean;
+  theme: ThemePreference;
+  onThemeChange: (preference: ThemePreference) => void;
   onTest: () => void;
   onResync: () => void;
   onExport: () => void;
@@ -14,6 +17,12 @@ interface Props {
 
 const actionClass =
   "flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-raised px-4 text-sm font-medium active:border-accent";
+
+const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
+  { value: "auto", label: "Tự động" },
+  { value: "light", label: "Sáng" },
+  { value: "dark", label: "Tối" },
+];
 
 function StateDot({ value }: { value: string }) {
   const granted = value === "granted";
@@ -25,6 +34,8 @@ function StateDot({ value }: { value: string }) {
 export function SettingsPanel({
   status,
   busy,
+  theme,
+  onThemeChange,
   onTest,
   onResync,
   onExport,
@@ -59,6 +70,27 @@ export function SettingsPanel({
         </div>
         {status?.hint && <p className="mt-2 text-xs text-accent">{status.hint}</p>}
       </header>
+
+      <div className="space-y-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Giao diện</h4>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Chế độ giao diện">
+          {THEME_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={theme === option.value}
+              onClick={() => onThemeChange(option.value)}
+              className={`flex min-h-11 items-center justify-center rounded-2xl border px-2 text-sm font-medium transition-colors ${
+                theme === option.value
+                  ? "border-accent bg-accent/15 text-accent"
+                  : "border-line bg-raised text-muted active:border-accent"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-2">
         <button type="button" onClick={onTest} disabled={busy} className={actionClass}>
