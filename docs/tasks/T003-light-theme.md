@@ -3,7 +3,7 @@
 - **Status:** REVIEW
 - **Branch:** `feat/t003-light-theme` **Profile:** service (Vite web app wrapped by Capacitor)
   **Depends:** none — it builds on the T001 token system already on `main`
-- **PR:** — (committed but not pushed; the owner decides when)
+- **PR:** <https://github.com/Duzng510/kronium/pull/3>
 
 ## Goal
 
