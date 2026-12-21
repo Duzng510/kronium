@@ -1,7 +1,7 @@
 import type { NotificationStatus } from "../notifications";
 import type { ThemePreference } from "../appearance";
 import { isNative } from "../notifications";
-import { BellIcon, ExportIcon, ImportIcon, RefreshIcon } from "./icons";
+import { BellIcon, ExportIcon, ImportIcon, PlusIcon, RefreshIcon } from "./icons";
 
 interface Props {
   status: NotificationStatus | null;
@@ -12,6 +12,7 @@ interface Props {
   onResync: () => void;
   onExport: () => void;
   onImport: () => void;
+  onOpenTemplates: () => void;
   onOpenExactAlarm: () => void;
 }
 
@@ -40,6 +41,7 @@ export function SettingsPanel({
   onResync,
   onExport,
   onImport,
+  onOpenTemplates,
   onOpenExactAlarm,
 }: Props) {
   const exactDenied = status?.exactAlarm === "denied";
@@ -90,6 +92,16 @@ export function SettingsPanel({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Thời gian biểu mẫu</h4>
+        <button type="button" onClick={onOpenTemplates} className={actionClass}>
+          <PlusIcon className="h-4 w-4" /> Chọn lịch mẫu
+        </button>
+        <p className="text-xs leading-relaxed text-muted">
+          Mẫu Sinh viên và Người đi làm được thêm vào lịch đang có, không xóa mục cũ.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-2">

@@ -120,6 +120,32 @@ function normalizeSlots(items: ScheduleItem[]): { items: ScheduleItem[]; reassig
   return { items: result, reassigned };
 }
 
+export interface AppendResult {
+  items: ScheduleItem[];
+  added: ScheduleItem[];
+  skipped: string[];
+}
+
+/**
+ * Append generated rows (a template) to the list the user already has. Each row goes through `coerceItem`, the
+ * same guard an imported file passes, and `normalizeSlots` runs with the existing items first — so every row
+ * already on the device keeps its `slotNumber`, and with it its notification id `1000 + slotNumber * 10 + jsDay`.
+ */
+export function appendItems(
+  existing: ScheduleItem[],
+  additions: readonly Omit<ScheduleItem, "id" | "slotNumber">[],
+): AppendResult {
+  const accepted: ScheduleItem[] = [];
+  const skipped: string[] = [];
+  for (const [index, row] of additions.entries()) {
+    const result = coerceItem(row, index);
+    if ("item" in result) accepted.push(result.item);
+    else skipped.push(result.error);
+  }
+  const merged = normalizeSlots([...existing, ...accepted]);
+  return { items: merged.items, added: merged.items.slice(existing.length), skipped };
+}
+
 function parseStoredArray(raw: string | null): ScheduleItem[] | null {
   if (raw === null) return null;
   try {

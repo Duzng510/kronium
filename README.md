@@ -63,6 +63,11 @@ Export/Import JSON carries `version: 2`; opening a `version: 1` file still works
 duplicated `slotNumber` is re-assigned. The three sample items load only when neither key has ever
 existed; delete every entry and the app will not re-seed itself.
 
+Two ready-made timetables, **Sinh viên** and **Người đi làm**, live in `src/templates.ts` and are reached from
+**Cài đặt / Báo thức → Thời gian biểu mẫu → Chọn lịch mẫu**. Applying one *appends* to the current schedule —
+nothing is deleted, the rows already there keep their `slotNumber` and therefore their alert IDs, and the
+template rows take the lowest free numbers. Templates add no storage key and no schema change.
+
 Notification ids: `999` for the test button, `950` for pomodoro, `>= 1000` for the schedule.
 
 Theme preference is `kronium:v1:theme` (`auto` | `light` | `dark`, default `auto`); `auto` follows the

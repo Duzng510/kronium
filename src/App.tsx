@@ -8,6 +8,7 @@ import { loadThemePreference, resolveTheme, saveThemePreference } from "./appear
 import {
   LEGACY_STORAGE_KEY,
   STORAGE_KEY,
+  appendItems,
   createBlankItem,
   loadItems,
   nextSlotNumber,
@@ -15,6 +16,8 @@ import {
   saveItems,
   serializeItems,
 } from "./store";
+import type { TemplateId } from "./templates";
+import { templateById } from "./templates";
 import type { NotificationStatus } from "./notifications";
 import {
   cancelFocusAlert,
@@ -45,6 +48,7 @@ import { GroupChips } from "./components/GroupChips";
 import { ItemRow } from "./components/ItemRow";
 import { ItemSheet } from "./components/ItemSheet";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { TemplateSheet } from "./components/TemplateSheet";
 import { PomodoroPanel } from "./components/PomodoroPanel";
 import { ToastStack } from "./components/ToastStack";
 import { PlusIcon, SlidersIcon, TimerIcon } from "./components/icons";
@@ -71,6 +75,7 @@ export default function App() {
   const [sheet, setSheet] = useState<{ item: ScheduleItem; isNew: boolean } | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showPomodoro, setShowPomodoro] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
   const [pomodoro, setPomodoro] = useState<PomodoroRecord>(() => loadRecord());
   const [status, setStatus] = useState<NotificationStatus | null>(null);
@@ -221,6 +226,23 @@ export default function App() {
   const toggleItem = (id: string) => {
     setItems((prev) =>
       prev.map((entry) => (entry.id === id ? { ...entry, enabled: !entry.enabled } : entry)),
+    );
+  };
+
+  // Clearing the group filter is not cosmetic: a template row rarely carries the label that is
+  // currently active, so without it the user applies a template and sees an unchanged list.
+  const applyTemplate = (id: TemplateId) => {
+    const template = templateById(id);
+    const result = appendItems(items, template.items);
+    setItems(result.items);
+    setGroupFilter(null);
+    setShowTemplates(false);
+    for (const reason of result.skipped) pushToast("Bỏ qua mục mẫu", reason);
+    pushToast(
+      "Đã thêm lịch mẫu",
+      result.added.length > 0
+        ? `${result.added.length} mục từ mẫu ${template.label}.`
+        : `Mẫu ${template.label} không có mục hợp lệ nào.`,
     );
   };
 
@@ -414,6 +436,7 @@ export default function App() {
             onResync={handleResync}
             onExport={handleExport}
             onImport={() => fileRef.current?.click()}
+            onOpenTemplates={() => setShowTemplates(true)}
             onOpenExactAlarm={handleOpenExactAlarm}
           />
         )}
@@ -448,6 +471,10 @@ export default function App() {
           onSave={saveItem}
           onDelete={() => deleteItem(sheet.item.id)}
         />
+      )}
+
+      {showTemplates && (
+        <TemplateSheet onClose={() => setShowTemplates(false)} onApply={applyTemplate} />
       )}
 
       {showPomodoro && (
