@@ -59,8 +59,10 @@ The first time the app opens on a new build, data is read from `kronium:v1:items
 `colorId = 0` / `group = ""` and written to the v2 key; **the v1 key is left untouched**, so
 `slotNumber` — and the whole alert schedule — stays the same.
 
-Export/Import JSON carries `version: 2`; opening a `version: 1` file still works, and a missing or
-duplicated `slotNumber` is re-assigned. The three sample items load only when neither key has ever
+Export/Import JSON carries `version: 3` and holds **both** arrays — `items` and `notes` — in one file. Opening
+a `version: 1` or `version: 2` file still works: a file with no `notes` field leaves the notes on the device
+untouched, while `"notes": []` is read as an explicit clear. A missing or duplicated `slotNumber` is
+re-assigned. The three sample items load only when neither key has ever
 existed; delete every entry and the app will not re-seed itself.
 
 Two ready-made timetables, **Sinh viên** and **Người đi làm**, live in `src/templates.ts` and are reached from
@@ -73,6 +75,15 @@ Notification ids: `999` for the test button, `950` for pomodoro, `>= 1000` for t
 Theme preference is `kronium:v1:theme` (`auto` | `light` | `dark`, default `auto`); `auto` follows the
 device dark-mode setting and re-reads it while the app is open. The switch is under
 **Cài đặt / Báo thức → Giao diện**. The schedule keys above are untouched by it.
+
+## Notes
+
+Side notes are free text that is not an appointment: **Ghi chú** (the notepad button in the header). They live
+on their own key `kronium:v1:notes` as `{ id, text, createdAt, updatedAt, pinned }`, with `text` capped at the
+same 500 characters an item's note already uses — so moving a line between the two never truncates it. A blank
+note is never stored, `updatedAt` never precedes `createdAt`, and the list is always ordered pinned-first then
+most recently edited, in the panel, in the key and in the exported file alike. Notes are not linked to schedule
+items, are not covered by the v1 → v2 migration, and travel with the schedule in the one export file.
 
 ## Pomodoro
 

@@ -25,6 +25,16 @@ export interface ToastMessage {
   body: string;
 }
 
+/** A side note — free text with no link to a schedule item. `text` is never blank once stored. */
+export interface Note {
+  id: string;
+  text: string;
+  /** epoch ms; `updatedAt` is never earlier than this. */
+  createdAt: number;
+  updatedAt: number;
+  pinned: boolean;
+}
+
 export type LoadOrigin = "current" | "migrated" | "seeded";
 
 export type PomodoroPhase = "work" | "short" | "long";

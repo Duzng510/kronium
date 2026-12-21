@@ -140,6 +140,15 @@ export function StopIcon({ className }: IconProps) {
   );
 }
 
+export function NotesIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 4h14v16l-3.5-2.5L12 20l-3.5-2.5L5 20z" />
+      <path d="M9 9h6M9 13h4" />
+    </Svg>
+  );
+}
+
 export function CheckIcon({ className }: IconProps) {
   return (
     <Svg className={className}>

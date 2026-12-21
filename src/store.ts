@@ -1,4 +1,4 @@
-import type { LoadOrigin, ScheduleItem } from "./types";
+import type { LoadOrigin, Note, ScheduleItem } from "./types";
 import { DEFAULT_COLOR_ID, clampColorId } from "./theme";
 import { MAX_SLOT_NUMBER, endsAfterStart, isValidTime } from "./time";
 
@@ -6,22 +6,23 @@ export const STORAGE_KEY = "kronium:v2:items";
 /** The v1 schema is no longer written; it is read once to migrate. */
 export const LEGACY_STORAGE_KEY = "kronium:v1:items";
 export const EXPORT_APP = "kronium";
-export const EXPORT_VERSION = 2;
+/** v2 added `colorId`/`group`; v3 added the `notes` array to the same file. */
+export const EXPORT_VERSION = 3;
 
 const MAX_TITLE = 120;
-const MAX_NOTE = 500;
+export const MAX_NOTE = 500;
 export const MAX_GROUP = 24;
 
-function uid(): string {
+export function uid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function text(value: unknown, fallback = ""): string {
+export function text(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
@@ -206,6 +207,36 @@ export interface LoadReport {
   origin: LoadOrigin;
 }
 
+/** An epoch-ms stamp from untrusted data: a finite positive number, else the fallback. */
+function epochMs(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : fallback;
+}
+
+/**
+ * Force an untrusted object into the note schema. A note with no text is not a note, and `updatedAt` is
+ * clamped to never precede `createdAt`, so a hand-edited file cannot produce a backwards timestamp.
+ */
+export function coerceNote(raw: unknown, index: number): { note: Note } | { error: string } {
+  if (!isRecord(raw)) return { error: `Ghi chú thứ ${index + 1} không phải object.` };
+
+  const body = text(raw.text).trim();
+  if (!body) return { error: `Ghi chú thứ ${index + 1} trống.` };
+
+  const now = Date.now();
+  const createdAt = epochMs(raw.createdAt, now);
+  const updatedAt = Math.max(epochMs(raw.updatedAt, now), createdAt);
+
+  return {
+    note: {
+      id: text(raw.id).trim() || uid(),
+      text: body.slice(0, MAX_NOTE),
+      createdAt,
+      updatedAt,
+      pinned: raw.pinned === true,
+    },
+  };
+}
+
 /**
  * The v2 key wins. If only the v1 key exists, migrate one way into v2 and KEEP v1 so an older
  * app build can still read its data. Never re-seed once a migration has happened.
@@ -243,13 +274,15 @@ export function saveItems(items: ScheduleItem[]): void {
   }
 }
 
-export function serializeItems(items: ScheduleItem[]): string {
+/** One file is one backup: the schedule and the notes travel together. */
+export function serializeState(items: ScheduleItem[], notes: Note[]): string {
   return JSON.stringify(
     {
       app: EXPORT_APP,
       version: EXPORT_VERSION,
       exportedAt: new Date().toISOString(),
       items,
+      notes,
     },
     null,
     2,
@@ -258,13 +291,18 @@ export function serializeItems(items: ScheduleItem[]): string {
 
 export interface ImportResult {
   items: ScheduleItem[];
+  /**
+   * `null` means the file said nothing about notes (a v1/v2 file), so the stored notes must survive.
+   * An array — including an empty one — is the file's own list and replaces what is on the device.
+   */
+  notes: Note[] | null;
   warnings: string[];
   error: string | null;
 }
 
-/** Parse the JSON the user picked or typed in; accepts v1 and v2 files and re-assigns missing/duplicate slotNumbers. */
+/** Parse the JSON the user picked or typed in; accepts v1, v2 and v3 files and re-assigns missing/duplicate slotNumbers. */
 export function parseImport(input: string): ImportResult {
-  const empty: ImportResult = { items: [], warnings: [], error: null };
+  const empty: ImportResult = { items: [], notes: null, warnings: [], error: null };
   let parsed: unknown;
   try {
     parsed = JSON.parse(input);
@@ -279,7 +317,7 @@ export function parseImport(input: string): ImportResult {
       : null;
 
   if (!rawItems) {
-    return { ...empty, error: "File thiếu mảng `items`. Định dạng mong muốn: { app, version, items: [...] }." };
+    return { ...empty, error: "File thiếu mảng `items`. Định dạng mong muốn: { app, version, items: [...], notes: [...] }." };
   }
   if (isRecord(parsed) && parsed.app !== undefined && parsed.app !== EXPORT_APP) {
     return { ...empty, error: `File thuộc ứng dụng "${String(parsed.app)}", không phải Kronium.` };
@@ -304,12 +342,31 @@ export function parseImport(input: string): ImportResult {
 
   if (items.length === 0) {
     const detail = warnings[0] ? ` ${warnings[0]}` : "";
-    return { items: [], warnings, error: `Không có mục lịch hợp lệ nào trong file.${detail}` };
+    return { items: [], notes: null, warnings, error: `Không có mục lịch hợp lệ nào trong file.${detail}` };
   }
 
   const fixed = normalizeSlots(items);
   if (fixed.reassigned > 0) {
     warnings.push(`Đã gán lại ${fixed.reassigned} slotNumber bị thiếu hoặc trùng nhau.`);
   }
-  return { items: fixed.items, warnings, error: null };
+  const notes = readNotesField(parsed, warnings);
+  return { items: fixed.items, notes, warnings, error: null };
+}
+
+/** Coerce the optional `notes` field; a field full of junk is reported and treated as silent, never as a clear. */
+function readNotesField(parsed: unknown, warnings: string[]): Note[] | null {
+  if (!isRecord(parsed) || !Array.isArray(parsed.notes)) return null;
+  if (parsed.notes.length === 0) return [];
+
+  const notes: Note[] = [];
+  for (const [index, raw] of parsed.notes.entries()) {
+    const result = coerceNote(raw, index);
+    if ("note" in result) notes.push(result.note);
+    else warnings.push(`Bỏ qua ${result.error}`);
+  }
+  if (notes.length === 0) {
+    warnings.push("Mục `notes` không có ghi chú hợp lệ nào — giữ nguyên ghi chú đang có trên máy.");
+    return null;
+  }
+  return notes;
 }
