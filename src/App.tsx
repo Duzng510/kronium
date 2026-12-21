@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import type { PomodoroRecord, ScheduleItem, ToastMessage } from "./types";
+import type { Note, PomodoroRecord, ScheduleItem, ToastMessage } from "./types";
 import { DAY_LABELS, formatClock } from "./time";
 import { existingGroups } from "./theme";
 import type { ThemePreference } from "./appearance";
@@ -14,10 +14,11 @@ import {
   nextSlotNumber,
   parseImport,
   saveItems,
-  serializeItems,
+  serializeState,
 } from "./store";
 import type { TemplateId } from "./templates";
 import { templateById } from "./templates";
+import { createNote, editNote, loadNotes, saveNotes, sortNotes, togglePin } from "./notes";
 import type { NotificationStatus } from "./notifications";
 import {
   cancelFocusAlert,
@@ -49,9 +50,10 @@ import { ItemRow } from "./components/ItemRow";
 import { ItemSheet } from "./components/ItemSheet";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TemplateSheet } from "./components/TemplateSheet";
+import { NotesPanel } from "./components/NotesPanel";
 import { PomodoroPanel } from "./components/PomodoroPanel";
 import { ToastStack } from "./components/ToastStack";
-import { PlusIcon, SlidersIcon, TimerIcon } from "./components/icons";
+import { PlusIcon, NotesIcon, SlidersIcon, TimerIcon } from "./components/icons";
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   weekday: "long",
@@ -76,6 +78,8 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showPomodoro, setShowPomodoro] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [notes, setNotes] = useState<Note[]>(() => loadNotes());
+  const [showNotes, setShowNotes] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
   const [pomodoro, setPomodoro] = useState<PomodoroRecord>(() => loadRecord());
   const [status, setStatus] = useState<NotificationStatus | null>(null);
@@ -144,6 +148,11 @@ export default function App() {
       ignored = true;
     };
   }, [items, pushToast]);
+
+  // Notes live on their own key: editing the schedule never rewrites them, and vice versa.
+  useEffect(() => {
+    saveNotes(notes);
+  }, [notes]);
 
   // Pomodoro counts against the real wall clock: reopening the app two hours later still lands on the
   // right phase and the session is still written to the stats.
@@ -246,6 +255,39 @@ export default function App() {
     );
   };
 
+  const clip = (value: string) => (value.length > 48 ? `${value.slice(0, 48)}…` : value);
+
+  const addNote = (rawText: string) => {
+    const created = createNote(rawText);
+    if (!created) {
+      pushToast("Chưa lưu", "Ghi chú trống nên không được thêm.");
+      return;
+    }
+    setNotes((prev) => sortNotes([...prev, created]));
+    pushToast("Đã thêm ghi chú", clip(created.text));
+  };
+
+  const commitNoteEdit = (id: string, rawText: string) => {
+    const current = notes.find((note) => note.id === id);
+    const next = current ? editNote(current, rawText) : null;
+    if (!next) {
+      pushToast("Chưa lưu", "Ghi chú trống nên không được lưu.");
+      return;
+    }
+    setNotes((prev) => sortNotes(prev.map((note) => (note.id === id ? next : note))));
+    pushToast("Đã lưu ghi chú", "Danh sách sắp xếp lại theo thời gian sửa.");
+  };
+
+  const pinNote = (id: string) => {
+    setNotes((prev) => sortNotes(prev.map((note) => (note.id === id ? togglePin(note) : note))));
+  };
+
+  const dropNote = (id: string) => {
+    const removed = notes.find((note) => note.id === id);
+    setNotes((prev) => prev.filter((note) => note.id !== id));
+    if (removed) pushToast("Đã xóa ghi chú", clip(removed.text));
+  };
+
   const startFocus = (minutes: number) => {
     const preset = clampPreset(minutes);
     setPomodoro((prev) => ({ ...prev, presetMinutes: preset, session: startWork(preset, Date.now()) }));
@@ -290,7 +332,7 @@ export default function App() {
   const handleOpenExactAlarm = () => runWithFeedback(openExactAlarmSettings);
 
   const handleExport = () => {
-    const json = serializeItems(items);
+    const json = serializeState(items, notes);
     const filename = `kronium-${new Date().toISOString().slice(0, 10)}.json`;
     let saved = false;
     try {
@@ -306,16 +348,18 @@ export default function App() {
     } catch {
       saved = false;
     }
+    const summary = `${items.length} mục lịch · ${notes.length} ghi chú`;
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(json).then(
-        () => pushToast("Đã xuất JSON", saved ? `File ${filename} + bản sao trong clipboard.` : "JSON đã vào clipboard."),
-        () => pushToast("Đã xuất JSON", saved ? `Đã tải file ${filename}.` : "Trình duyệt chặn xuất file."),
+        () =>
+          pushToast("Đã xuất JSON", saved ? `File ${filename} (${summary}) + bản sao clipboard.` : `${summary} đã vào clipboard.`),
+        () => pushToast("Đã xuất JSON", saved ? `File ${filename} (${summary}).` : "Trình duyệt chặn xuất file."),
       );
       return;
     }
     pushToast(
       "Đã xuất JSON",
-      saved ? `Đã tải file ${filename}.` : "Trình duyệt chặn xuất file, hãy thử trên Android.",
+      saved ? `File ${filename} (${summary}).` : "Trình duyệt chặn xuất file, hãy thử trên Android.",
     );
   };
 
@@ -330,8 +374,15 @@ export default function App() {
     }
     setItems(result.items);
     setGroupFilter(null);
+    // `null` is "this file says nothing about notes" (a v1/v2 file) — the stored notes must survive it.
+    if (result.notes !== null) setNotes(sortNotes(result.notes));
     for (const warning of result.warnings) pushToast("Đã sửa khi import", warning);
-    pushToast("Đã import", `${result.items.length} mục lịch vào bộ nhớ máy.`);
+    pushToast(
+      "Đã import",
+      result.notes === null
+        ? `${result.items.length} mục lịch, ghi chú giữ nguyên.`
+        : `${result.items.length} mục lịch · ${result.notes.length} ghi chú.`,
+    );
   };
 
   const today = now.getDay();
@@ -365,6 +416,18 @@ export default function App() {
           >
             <TimerIcon className="h-5 w-5" />
             {activeSession && <span className="text-xs font-semibold tabular-nums">{focusLabel}</span>}
+          </button>
+
+          <button
+            type="button"
+            aria-label="Mở ghi chú"
+            aria-expanded={showNotes}
+            onClick={() => setShowNotes(true)}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
+              showNotes ? "border-accent bg-accent/15 text-accent" : "border-line text-muted"
+            }`}
+          >
+            <NotesIcon />
           </button>
 
           <button
@@ -470,6 +533,17 @@ export default function App() {
           onClose={() => setSheet(null)}
           onSave={saveItem}
           onDelete={() => deleteItem(sheet.item.id)}
+        />
+      )}
+
+      {showNotes && (
+        <NotesPanel
+          notes={notes}
+          onClose={() => setShowNotes(false)}
+          onCreate={addNote}
+          onEdit={commitNoteEdit}
+          onTogglePin={pinNote}
+          onDelete={dropNote}
         />
       )}
 
