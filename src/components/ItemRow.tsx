@@ -47,7 +47,7 @@ export function ItemRow({ item, index, isLast, onEdit, onToggle }: Props) {
             )}
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted">
-            {item.daysOfWeek.map((day) => DAY_LABELS[day]).join(" ")} · {reminderLabel(item.remindBeforeMinutes)}
+            {item.daysOfWeek.length === 7 ? "Mỗi ngày" : item.daysOfWeek.map((day) => DAY_LABELS[day]).join(" ")} · {reminderLabel(item.remindBeforeMinutes)}
           </span>
           {item.note && <span className="mt-0.5 block truncate text-xs text-muted/80">{item.note}</span>}
         </span>

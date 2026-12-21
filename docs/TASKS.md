@@ -10,6 +10,8 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T003 | Add a light theme with an Auto/Sáng/Tối switch             | REVIEW  | `feat/t003-light-theme`           | [T003](tasks/T003-light-theme.md)              | —       |
 | T004 | Add schedule templates (Sinh viên / Người đi làm) that append into the current plan | REVIEW | `feat/t004-schedule-templates` | [T004](tasks/T004-schedule-templates.md) | — |
 | T005 | Add a side notes panel, exported with the schedule in one v3 JSON file | REVIEW | `feat/t005-notes` | [T005](tasks/T005-notes.md) | T004 (git only) |
+| T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
+| T008 | Sync notifications by diff instead of cancelling and rescheduling every entry | TODO | — | — | T007 (git only) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
@@ -31,3 +33,16 @@ this registry and T004 is still unmerged, so `feat/t005-notes` carries T004's co
 row appears only there. Merging #4 first shrinks PR #5 to its own commit. Its row stays `REVIEW` for the same
 reason: the gate, 195 law assertions with all 15 mutations caught and a live browser pass are recorded in its
 doc, but the panel has not been seen on a phone.
+
+T007 is committed on `feat/t007-template-full-week`, cut from `main` @ `40b9dff`, with **no PR yet**: pushing and
+opening stay the owner's call. Its twelve-bloc tables and the 168-alarm reading were confirmed in chat before any
+code was written, which is why the branch carries no change to `src/notifications.ts`. Its row stays `REVIEW`
+because the sheet has not been seen on a phone and no armed template bloc has been confirmed to fire there. This
+branch predates T006's registry row, so merging both adds two rows to the same table — the conflict is textual
+only.
+
+T008 exists because measuring T007's alarm budget surfaced a cost that is not T007's to fix: `syncNotifications`
+cancels every scheduled entry and re-schedules the whole list on each save, and Capacitor's
+`NotificationStorage.deleteNotification` opens its own editor and `apply()` per id. At 176 pending entries that is
+roughly 1,750 framework calls and ~168 full-file preference writes per save, all on the bridge's single handler
+thread. The fix is to send only the delta, which changes notification code and deserves its own gate.

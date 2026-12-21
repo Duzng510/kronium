@@ -66,9 +66,19 @@ re-assigned. The three sample items load only when neither key has ever
 existed; delete every entry and the app will not re-seed itself.
 
 Two ready-made timetables, **Sinh viên** and **Người đi làm**, live in `src/templates.ts` and are reached from
-**Cài đặt / Báo thức → Thời gian biểu mẫu → Chọn lịch mẫu**. Applying one *appends* to the current schedule —
-nothing is deleted, the rows already there keep their `slotNumber` and therefore their alert IDs, and the
-template rows take the lowest free numbers. Templates add no storage key and no schema change.
+**Cài đặt / Báo thức → Thời gian biểu mẫu → Chọn lịch mẫu**. Each one is **twelve blocs spanning 05:30 to
+before midnight, and every bloc repeats identically on all seven days**, so each day tab shows the same shape.
+Only the blocs that need to be announced carry an alert (five in the student day, four in the worker day), which
+keeps a full week at 9-11 alarms a day instead of one bell per bloc. Applying one *appends* to the current
+schedule — nothing is deleted, the rows already there keep their `slotNumber` and therefore their alert IDs, and
+the template rows take the lowest free numbers. Templates add no storage key and no schema change.
+
+The preview in that sheet groups the blocs under the four parts of day defined in `src/templateBuckets.ts`
+(Sáng before 11:00, Trưa to 13:59, Chiều to 17:59, Tối after). A bloc owns `[start, end)`, so one that ends
+exactly on a boundary belongs to the earlier part of day only. A bloc that runs across a boundary keeps its full
+row in the part of day where it starts and repeats below as a "kéo dài đến" line in each later part it touches,
+so nothing is missing when you read the afternoon; those continuation lines are preview-only and are not added as
+extra items.
 
 Notification ids: `999` for the test button, `950` for pomodoro, `>= 1000` for the schedule.
 
