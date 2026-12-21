@@ -168,4 +168,13 @@
   .animate-pop {
     animation-duration: 1ms;
   }
+
+  /*
+   * The toast card carries its transition as Tailwind utilities so a drag frame can drop it entirely.
+   * An unlayered rule like this one outranks the utilities layer, which is what lets reduced motion
+   * collapse a duration the component itself wrote.
+   */
+  .toast-card {
+    transition-duration: 1ms;
+  }
 }

@@ -10,6 +10,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T003 | Add a light theme with an Auto/Sáng/Tối switch             | REVIEW  | `feat/t003-light-theme`           | [T003](tasks/T003-light-theme.md)              | —       |
 | T004 | Add schedule templates (Sinh viên / Người đi làm) that append into the current plan | REVIEW | `feat/t004-schedule-templates` | [T004](tasks/T004-schedule-templates.md) | — |
 | T005 | Add a side notes panel, exported with the schedule in one v3 JSON file | REVIEW | `feat/t005-notes` | [T005](tasks/T005-notes.md) | T004 (git only) |
+| T006 | Swipe to dismiss in-app toasts; group repeated warnings into one card | REVIEW | `fix/t006-toast-swipe-dismiss` | [T006](tasks/T006-toast-swipe-dismiss.md) | — |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
@@ -31,3 +32,11 @@ this registry and T004 is still unmerged, so `feat/t005-notes` carries T004's co
 row appears only there. Merging #4 first shrinks PR #5 to its own commit. Its row stays `REVIEW` for the same
 reason: the gate, 195 law assertions with all 15 mutations caught and a live browser pass are recorded in its
 doc, but the panel has not been seen on a phone.
+
+T006 is committed on `fix/t006-toast-swipe-dismiss`, cut from `main` @ `40b9dff`, and has **no PR yet**: pushing
+and opening are the owner's call. Its row is `REVIEW` on the strength of the gate, 198 law assertions with 42
+mutants killed and a pointer-event pass in the dev browser; what it still owes is a real thumb on a real phone,
+so no merge sha can be cited. The second half of the same owner request — fuller, whole-week schedule templates —
+is deliberately not here. That is T007, whose spec has to be confirmed first (the two 12-bloc tables, and whether
+168 alarms survive the current `syncNotifications`), and keeping it off this branch stops a template rewrite from
+hiding a gesture regression.
