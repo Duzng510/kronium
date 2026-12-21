@@ -3,7 +3,7 @@
 - **Status:** REVIEW
 - **Branch:** `feat/t004-schedule-templates` **Profile:** service (Vite web app wrapped by Capacitor)
   **Depends:** none — it builds on the v2 schema and the group/color fields already on `main`
-- **PR:** — (committed on the task branch, not pushed; opening it is the owner's call)
+- **PR:** <https://github.com/Duzng510/kronium/pull/4>
 
 ## Goal
 
