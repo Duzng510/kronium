@@ -1,10 +1,11 @@
 # T005: Add a side notes panel, exported with the schedule in one JSON file
 
 - **Status:** REVIEW
-- **Branch:** `feat/t005-notes`, cut from the T004 tip `3a9e46d` **Profile:** service (Vite web app wrapped by
+- **Branch:** `feat/t005-notes`, cut from the T004 branch tip `41d0b9b` (originally `3a9e46d`, rebased once PR #4
+  recorded its own link) **Profile:** service (Vite web app wrapped by
   Capacitor) **Depends:** T004 in git only (both move `src/store.ts` and `docs/TASKS.md`), not in behavior.
   This task moves `EXPORT_VERSION` 2 → 3, so it should land before any later task that touches `src/store.ts`
-- **PR:** — (committed locally on `feat/t005-notes`; pushing and opening it are the owner's call)
+- **PR:** <https://github.com/Duzng510/kronium/pull/5>
 
 ## Goal
 

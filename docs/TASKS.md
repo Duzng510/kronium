@@ -12,7 +12,8 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T005 | Add a side notes panel, exported with the schedule in one v3 JSON file | REVIEW | `feat/t005-notes` | [T005](tasks/T005-notes.md) | T004 (git only) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
-<https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>
+<https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
+<https://github.com/Duzng510/kronium/pull/5>
 
 T002 landed on `main` @ `5df25477eefc4e6bcef44bb8496593b7466e3092` (PR #2, merged 2026-12-20). PR #1 is
 merged at `c068270` while T001 still reads `REVIEW` — its row stays open on purpose, because the task owes
@@ -25,7 +26,8 @@ T004 is open as PR #4 on `feat/t004-schedule-templates`: the gate, the 159-asser
 browser pass are recorded in its doc, but its row stays `REVIEW` because the sheet has not been seen on a phone
 and an added row has not been confirmed to alarm. Merging is the owner's call.
 
-T005 is stacked on the T004 branch rather than on `main` — both tasks touch `src/store.ts` and this registry and
-T004 is still unmerged, so `feat/t005-notes` carries T004's commits underneath its own and its row appears only
-there. Its row stays `REVIEW` for the same reason: the gate, 195 law assertions with all 15 mutations caught and
-a live browser pass are recorded in its doc, but the panel has not been seen on a phone.
+T005 is open as PR #5, stacked on the T004 branch rather than on `main` — both tasks touch `src/store.ts` and
+this registry and T004 is still unmerged, so `feat/t005-notes` carries T004's commits underneath its own and its
+row appears only there. Merging #4 first shrinks PR #5 to its own commit. Its row stays `REVIEW` for the same
+reason: the gate, 195 law assertions with all 15 mutations caught and a live browser pass are recorded in its
+doc, but the panel has not been seen on a phone.
