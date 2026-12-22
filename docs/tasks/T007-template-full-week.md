@@ -4,7 +4,7 @@
 - **Branch:** `feat/t007-template-full-week` **Profile:** service (Vite web app wrapped by Capacitor)
   **Depends:** T004 (`feat/t004-schedule-templates`) — it rewrites the rows that task introduced. Cut from
   `main` @ `40b9dff`, so it does not carry T006's toast commits.
-- **PR:** not opened yet — pushing and opening are the owner's call
+- **PR:** #7 — <https://github.com/Duzng510/kronium/pull/7>
 
 ## Goal
 
@@ -22,7 +22,10 @@ budget stays where the owner put it: 9-11 alarms a day, not one per bloc.
 2. **No three-part-of-day spine bloc for the student.** The student table stays as signed; the longest student
    bloc touches two parts of day. Only the worker's `Ở công ty` 08:00-17:00 exercises the three-bucket rule.
 3. **Diff-based `syncNotifications` is its own task (T008).** This task changes no notification code.
-4. The two twelve-bloc tables and the 168-alarm reading were confirmed in chat before any T007 code was written.
+4. The two twelve-bloc tables and the **63-armed-entry** reading were confirmed in chat before any T007 code was
+   written: 9 armed blocs (5 student, 4 worker) × 7 days. Summing the owner's 9/11/10/11/10/11/9 a-day budget gives
+   the same 71 total pending entries once the 8 seed alerts are added, and an earlier note here said 168 — that
+   figure counted all 24 blocs as if every one alerted, which `enabled: false` rules out.
 
 ## Numbers
 
@@ -43,7 +46,8 @@ computed from them.
 ## Out of scope
 
 - Any change to `src/notifications.ts`, `syncNotifications`, the id formula, or the cancel/reschedule sweep. The
-  cost of the sweep at 176 pending entries is recorded in T008's row instead.
+  cost of the sweep at **71 pending entries** (63 armed template alerts + 8 from the seed list) is recorded in
+  T008's row instead.
 - Editing a template, saving your own as one, or a third template.
 - De-duplicating the four titles both templates share, or merging the two templates when both are applied.
   Applying both is allowed and yields 24 more rows, which is what the tables say.
