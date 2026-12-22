@@ -4,7 +4,7 @@
 - **Branch:** `fix/t006-toast-swipe-dismiss`, cut from `main` @ `40b9dff` (PR #5 merge)
 - **Profile:** service (Vite web app wrapped by Capacitor) **Depends:** nothing in behavior; it only moves
   `src/App.tsx`, `src/components/ToastStack.tsx`, `src/index.css` and adds `src/toastDrag.ts`
-- **PR:** not opened yet — pushing and opening are the owner's call
+- **PR:** #6 — <https://github.com/Duzng510/kronium/pull/6>
 
 ## Goal
 

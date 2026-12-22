@@ -14,7 +14,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
-<https://github.com/Duzng510/kronium/pull/5>
+<https://github.com/Duzng510/kronium/pull/5>, <https://github.com/Duzng510/kronium/pull/6> (this branch).
 
 T002 landed on `main` @ `5df25477eefc4e6bcef44bb8496593b7466e3092` (PR #2, merged 2026-12-20). PR #1 is
 merged at `c068270` while T001 still reads `REVIEW` — its row stays open on purpose, because the task owes
@@ -33,10 +33,11 @@ row appears only there. Merging #4 first shrinks PR #5 to its own commit. Its ro
 reason: the gate, 195 law assertions with all 15 mutations caught and a live browser pass are recorded in its
 doc, but the panel has not been seen on a phone.
 
-T006 is committed on `fix/t006-toast-swipe-dismiss`, cut from `main` @ `40b9dff`, and has **no PR yet**: pushing
-and opening are the owner's call. Its row is `REVIEW` on the strength of the gate, 198 law assertions with 42
+T006 is committed on `fix/t006-toast-swipe-dismiss`, cut from `main` @ `40b9dff`, and open as PR #6. Its row is
+`REVIEW` on the strength of the gate, 198 law assertions with 42
 mutants killed and a pointer-event pass in the dev browser; what it still owes is a real thumb on a real phone,
 so no merge sha can be cited. The second half of the same owner request — fuller, whole-week schedule templates —
 is deliberately not here. That is T007, whose spec has to be confirmed first (the two 12-bloc tables, and whether
-168 alarms survive the current `syncNotifications`), and keeping it off this branch stops a template rewrite from
-hiding a gesture regression.
+the 63 armed alerts they produce — 9 armed blocs × 7 days, since `enabled: false` blocs never reach
+`buildScheduledNotifications` — survive the current `syncNotifications` sweep), and keeping it off this branch
+stops a template rewrite from hiding a gesture regression.
