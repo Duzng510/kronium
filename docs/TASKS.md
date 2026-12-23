@@ -11,10 +11,13 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T004 | Add schedule templates (Sinh viên / Người đi làm) that append into the current plan | REVIEW | `feat/t004-schedule-templates` | [T004](tasks/T004-schedule-templates.md) | — |
 | T005 | Add a side notes panel, exported with the schedule in one v3 JSON file | REVIEW | `feat/t005-notes` | [T005](tasks/T005-notes.md) | T004 (git only) |
 | T006 | Swipe to dismiss in-app toasts; group repeated warnings into one card | REVIEW | `fix/t006-toast-swipe-dismiss` | [T006](tasks/T006-toast-swipe-dismiss.md) | — |
+| T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
+| T008 | Sync notifications by diff instead of cancelling and rescheduling every entry | TODO | — | — | T007 (git only) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
-<https://github.com/Duzng510/kronium/pull/5>, <https://github.com/Duzng510/kronium/pull/6> (this branch).
+<https://github.com/Duzng510/kronium/pull/5>, <https://github.com/Duzng510/kronium/pull/6>,
+<https://github.com/Duzng510/kronium/pull/7> (this branch).
 
 T002 landed on `main` @ `5df25477eefc4e6bcef44bb8496593b7466e3092` (PR #2, merged 2026-12-20). PR #1 is
 merged at `c068270` while T001 still reads `REVIEW` — its row stays open on purpose, because the task owes
@@ -33,11 +36,31 @@ row appears only there. Merging #4 first shrinks PR #5 to its own commit. Its ro
 reason: the gate, 195 law assertions with all 15 mutations caught and a live browser pass are recorded in its
 doc, but the panel has not been seen on a phone.
 
-T006 is committed on `fix/t006-toast-swipe-dismiss`, cut from `main` @ `40b9dff`, and open as PR #6. Its row is
-`REVIEW` on the strength of the gate, 198 law assertions with 42
-mutants killed and a pointer-event pass in the dev browser; what it still owes is a real thumb on a real phone,
-so no merge sha can be cited. The second half of the same owner request — fuller, whole-week schedule templates —
-is deliberately not here. That is T007, whose spec has to be confirmed first (the two 12-bloc tables, and whether
-the 63 armed alerts they produce — 9 armed blocs × 7 days, since `enabled: false` blocs never reach
-`buildScheduledNotifications` — survive the current `syncNotifications` sweep), and keeping it off this branch
-stops a template rewrite from hiding a gesture regression.
+T006 landed on `main` @ `6fd0402` (PR #6, merged 2026-12-23) and its row stays `REVIEW` on the same footing as
+T001's: the gate, 198 law assertions with 42 mutants killed and a pointer-event pass in the dev browser are
+recorded in its doc, but what it still owes is a real thumb on a real phone. The second half of the same owner
+request — fuller, whole-week schedule templates — was deliberately kept off that branch so a template rewrite
+could not hide a gesture regression. That half is T007, and its spec is now confirmed: the two 12-bloc tables and
+the 63 armed alerts they produce (9 armed blocs × 7 days, since `enabled: false` blocs never reach
+`buildScheduledNotifications`). Whether that many entries survive the current `syncNotifications` sweep is T008.
+
+T007 is committed on `feat/t007-template-full-week`, cut from `main` @ `40b9dff`, and open as PR #7. Its
+twelve-bloc tables and the **63-armed-entry** reading were confirmed in chat before any code was written, which is
+why the branch carries no change to `src/notifications.ts`: the templates arm 5 student + 4 worker blocs and every
+bloc repeats on all 7 days, so `5 + 4` × 7 = 63 pending notifications, matching the 9/11/10/11/10/11/9 a-day
+budget. An earlier draft of this row said 168, which counted all 24 blocs and ignored
+`buildScheduledNotifications` skipping `enabled: false` (`src/notifications.ts:124`). Its row stays `REVIEW`
+because the sheet has not been seen on a phone and no armed template bloc has been confirmed to fire there.
+`main` @ `6fd0402` is merged into this branch: the two sides touched `README.md` and this table only, so the
+conflict was textual and no T006 gesture code was rewritten here.
+
+T008 exists because measuring T007's alarm budget surfaced a cost that is not T007's to fix: `syncNotifications`
+cancels every scheduled entry and re-schedules the whole list on each save, and Capacitor's
+`NotificationStorage.deleteNotification` opens its own editor and `apply()` per id (`NotificationStorage.kt:77-81`)
+while `LocalNotificationManager` loops the array per notification (`:384-397` cancel, `:131-141` schedule). On a
+fresh install with both templates applied that is **71 pending entries** — the 63 above plus 8 from the seed list
+(3 + 5 days, the third seed is unarmed) — so a full sweep touches roughly 71 entries and writes the preference file
+once per id, all on the bridge's single handler thread. This row once read "176 pending entries / ~1,750 framework
+calls", which counted every bloc as armed; the numbers are corrected here and T008's own acceptance counts **the
+ids handed to `cancel` and `schedule`** rather than a static call estimate. The fix is to send only the delta,
+which changes notification code and deserves its own gate.

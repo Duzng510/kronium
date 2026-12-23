@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { TemplateId } from "../templates";
 import { TEMPLATES } from "../templates";
-import { DAY_LABELS } from "../time";
+import { DAY_BUCKETS, previewRows } from "../templateBuckets";
+import { reminderLabel } from "../time";
 import { colorFor } from "../theme";
 import { CloseIcon } from "./icons";
 
@@ -13,6 +14,7 @@ interface Props {
 export function TemplateSheet({ onClose, onApply }: Props) {
   const [picked, setPicked] = useState<TemplateId>(TEMPLATES[0].id);
   const template = TEMPLATES.find((entry) => entry.id === picked) ?? TEMPLATES[0];
+  const lines = previewRows(template.items);
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end">
@@ -45,7 +47,8 @@ export function TemplateSheet({ onClose, onApply }: Props) {
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           <p className="text-sm text-muted">
-            Chọn một mẫu để thêm các mục dưới đây vào lịch hiện có. Lịch đang có không bị xóa.
+            Chọn một mẫu để thêm các mục dưới đây vào lịch hiện có. Lịch đang có không bị xóa. Mỗi bloc lặp lại
+            giống hệt cả bảy ngày; bloc kéo dài sang phần ngày sau chỉ được thêm một lần.
           </p>
 
           <div role="group" aria-label="Chọn mẫu lịch" className="grid grid-cols-2 gap-2">
@@ -70,27 +73,56 @@ export function TemplateSheet({ onClose, onApply }: Props) {
             })}
           </div>
 
-          <ol className="space-y-1">
-            {template.items.map((row, index) => {
-              const color = colorFor(row.colorId);
+          <ol className="space-y-3">
+            {DAY_BUCKETS.map((bucket, bucketIndex) => {
+              const rows = lines.filter((line) => line.bucketIndex === bucketIndex);
+              if (rows.length === 0) return null;
               return (
-                <li
-                  key={`${row.title}-${index}`}
-                  aria-label={`${row.title}, ${row.startTime} đến ${row.endTime}`}
-                  className="flex items-center gap-3 rounded-2xl border border-line bg-ground/50 px-3 py-2.5"
-                >
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color.dot}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{row.title}</span>
-                    <span className="block text-[11px] text-muted">
-                      {row.daysOfWeek.map((day) => DAY_LABELS[day]).join(", ")}, {row.startTime}–{row.endTime}
-                    </span>
-                  </span>
-                  {row.group && (
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${color.edge} ${color.tint}`}>
-                      {row.group}
-                    </span>
-                  )}
+                <li key={bucket.id}>
+                  <h3 className="mb-1.5 flex items-baseline gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                    {bucket.label}
+                    <span className="font-normal normal-case tracking-normal opacity-70">{bucket.span}</span>
+                  </h3>
+                  <ul className="space-y-1">
+                    {rows.map((line) => {
+                      const row = template.items[line.rowIndex];
+                      const color = colorFor(row.colorId);
+                      if (line.stub) {
+                        return (
+                          <li
+                            key={`${bucket.id}-${line.rowIndex}`}
+                            aria-label={`${row.title} kéo dài sang ${bucket.label}`}
+                            className={`flex items-center gap-2 rounded-2xl border border-dashed px-3 py-1.5 ${color.edge} ${color.tint}`}
+                          >
+                            <span className="min-w-0 flex-1 truncate text-[11px] text-muted">
+                              {row.title} kéo dài đến {row.endTime}
+                            </span>
+                          </li>
+                        );
+                      }
+                      return (
+                        <li
+                          key={`${bucket.id}-${line.rowIndex}`}
+                          aria-label={`${row.title}, ${row.startTime} đến ${row.endTime}`}
+                          className="flex items-center gap-3 rounded-2xl border border-line bg-ground/50 px-3 py-2.5"
+                        >
+                          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color.dot}`} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{row.title}</span>
+                            <span className="block truncate text-[11px] text-muted">
+                              {row.startTime}–{row.endTime} · Cả tuần ·{" "}
+                              {row.enabled ? reminderLabel(row.remindBeforeMinutes) : "Không báo thức"}
+                            </span>
+                          </span>
+                          {row.group && (
+                            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${color.edge} ${color.tint}`}>
+                              {row.group}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </li>
               );
             })}
