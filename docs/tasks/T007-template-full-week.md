@@ -3,7 +3,8 @@
 - **Status:** REVIEW
 - **Branch:** `feat/t007-template-full-week` **Profile:** service (Vite web app wrapped by Capacitor)
   **Depends:** T004 (`feat/t004-schedule-templates`) — it rewrites the rows that task introduced. Cut from
-  `main` @ `40b9dff`, so it does not carry T006's toast commits.
+  `main` @ `40b9dff`, with `main` @ `6fd0402` merged in so the branch also carries T006's toast commits; that
+  merge touched `README.md` and the registry table only.
 - **PR:** #7 — <https://github.com/Duzng510/kronium/pull/7>
 
 ## Goal
@@ -147,6 +148,13 @@ _Gate, on the tree this doc is committed with:_
     overrunning future edit is clamped. The two failures are `serde: still version 2` and its key list: T004
     pinned `version: 2` before T005 deliberately raised it to 3 and added `notes`. T005's own suite asserts the
     new shape and passes, so those two lines are a superseded expectation, not a regression from this task.
+
+_After merging `main` @ `6fd0402` into this branch (T006's toast code now compiles here): `npx tsc --noEmit` →
+exit 0 and `npm run build` → exit 0, `dist/assets/index-Z_Z5V68D.js` 298.11 kB and
+`dist/assets/index-CMFYVJk0.css` 32.62 kB — both larger than the figures above because `src/toastDrag.ts` and the
+grouped-card `ToastStack` are now part of the tree. The three law suites and the mutation script were **not**
+re-run: they lived in `/tmp` outside the repo and no longer exist on disk, so the assertion counts quoted above
+are no longer reproducible from this checkout._
 
 _Law suite (throwaway, outside the repo): `/tmp/kronium-t007-laws.cjs`, run against the real compiled
 `store/time/theme/templates/templateBuckets` modules. **132 assertions, 0 failures** in groups
