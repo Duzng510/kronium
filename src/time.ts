@@ -171,9 +171,32 @@ export function relativeDayLabel(start: Date, now: Date): string {
 export const REMINDER_CHOICES = [0, 5, 10, 15, 30, 60, 120] as const;
 
 export function reminderLabel(minutes: number): string {
-  if (minutes === 0) return "Đúng giờ bắt đầu";
+  if (minutes === 0) return "Đúng giờ";
   if (minutes < 60) return `${minutes} phút trước`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0 ? `${hours} giờ trước` : `${hours} giờ ${rest} phút trước`;
+}
+
+/**
+ * Weekday list collapsed into ranges: [1,2,3,4,5] reads "T2–T5" instead of five bare labels.
+ * A row has ~176px of text width next to the switch, and six labels ate enough of it that the
+ * title truncated first. Runs are walked in Monday-first order so the weekend folds into T6–CN.
+ */
+export function dayRangeLabel(daysOfWeek: readonly number[]): string {
+  const ordered = WEEK_ORDER.filter((day) => daysOfWeek.includes(day));
+  if (ordered.length === 0) return "Chưa chọn ngày";
+  if (ordered.length === 7) return "Mỗi ngày";
+
+  const parts: string[] = [];
+  let runStart = 0;
+  for (let i = 1; i <= ordered.length; i += 1) {
+    const continues =
+      i < ordered.length && WEEK_ORDER.indexOf(ordered[i]) === WEEK_ORDER.indexOf(ordered[i - 1]) + 1;
+    if (continues) continue;
+    const run = ordered.slice(runStart, i);
+    parts.push(run.length > 1 ? `${DAY_LABELS[run[0]]}–${DAY_LABELS[run[run.length - 1]]}` : DAY_LABELS[run[0]]);
+    runStart = i;
+  }
+  return parts.join(" ");
 }

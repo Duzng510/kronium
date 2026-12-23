@@ -63,9 +63,8 @@ import { PlusIcon, NotesIcon, SlidersIcon, TimerIcon } from "./components/icons"
 const GROUP_VISIBLE_LINES = 3;
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
-  weekday: "long",
   day: "numeric",
-  month: "long",
+  month: "numeric",
 });
 
 function greetingFor(hour: number): string {
@@ -273,24 +272,37 @@ export default function App() {
     return table;
   }, [items]);
 
-  const groups = useMemo(() => existingGroups(items), [items]);
+  const dayItemsOnCalendar = useMemo(
+    () => items.filter((item) => item.daysOfWeek.includes(selectedDay)),
+    [items, selectedDay],
+  );
+
+  /**
+   * The chip row sits directly under the day tabs and filters the day list, so it counts the day
+   * rather than the whole schedule — "T5 14" next to "Tất cả · 15" reads as a miscount otherwise.
+   * An active filter stays listed even when the selected day has none of it, so the chip is always
+   * tappable off.
+   */
+  const groups = useMemo(() => {
+    const present = existingGroups(dayItemsOnCalendar);
+    return groupFilter && !present.includes(groupFilter) ? [...present, groupFilter] : present;
+  }, [dayItemsOnCalendar, groupFilter]);
 
   const groupCounts = useMemo(() => {
     const table: Record<string, number> = {};
-    for (const item of items) {
+    for (const item of dayItemsOnCalendar) {
       const label = item.group.trim();
       if (label) table[label] = (table[label] ?? 0) + 1;
     }
     return table;
-  }, [items]);
+  }, [dayItemsOnCalendar]);
 
   const dayItems = useMemo(
     () =>
-      items
-        .filter((item) => item.daysOfWeek.includes(selectedDay))
+      dayItemsOnCalendar
         .filter((item) => groupFilter === null || item.group.trim() === groupFilter)
         .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.title.localeCompare(b.title)),
-    [items, selectedDay, groupFilter],
+    [dayItemsOnCalendar, groupFilter],
   );
 
   const saveItem = (item: ScheduleItem) => {
@@ -477,8 +489,8 @@ export default function App() {
             </h1>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-2xl leading-none font-semibold tabular-nums">{formatClock(now)}</span>
-              <span className="truncate text-xs text-muted first-letter:uppercase">
-                {dateFormatter.format(now)}
+              <span className="whitespace-nowrap text-xs text-muted tabular-nums">
+                {DAY_LABELS[today]}, {dateFormatter.format(now)}
               </span>
             </div>
           </div>
@@ -536,7 +548,7 @@ export default function App() {
           groups={groups}
           active={groupFilter}
           counts={groupCounts}
-          total={items.length}
+          total={dayItemsOnCalendar.length}
           onSelect={setGroupFilter}
         />
 
@@ -559,6 +571,7 @@ export default function App() {
                   item={item}
                   index={index}
                   isLast={index === dayItems.length - 1}
+                  showGroup={groupFilter === null}
                   onEdit={() => setSheet({ item, isNew: false })}
                   onToggle={() => toggleItem(item.id)}
                 />
@@ -596,9 +609,9 @@ export default function App() {
           type="button"
           aria-label="Thêm mục lịch"
           onClick={() => setSheet({ item: createBlankItem(nextSlotNumber(items)), isNew: true })}
-          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-ink shadow-lg active:scale-95"
+          className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-ink shadow-lg active:scale-95"
         >
-          <PlusIcon className="h-6 w-6" />
+          <PlusIcon className="h-5 w-5" />
         </button>
       </div>
 

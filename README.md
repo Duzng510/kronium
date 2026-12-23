@@ -95,6 +95,23 @@ note is never stored, `updatedAt` never precedes `createdAt`, and the list is al
 most recently edited, in the panel, in the key and in the exported file alike. Notes are not linked to schedule
 items, are not covered by the v1 → v2 migration, and travel with the schedule in the one export file.
 
+## Day list
+
+A row spends its ~176 text pixels on the title first. Consecutive weekdays collapse into one span
+(`T2–T6`, and `T6–CN` across the weekend) via `dayRangeLabel` in `src/time.ts`, a bloc on all seven days reads
+**Mỗi ngày**, and the zero-minute reminder reads **Đúng giờ**. The group pill sits on the detail line rather than
+beside the title, and disappears while that group is the active filter, because every row on screen already
+carries it.
+
+The filter chips count **the selected day**, not the whole schedule, so `T5 14` and `Tất cả · 14` agree; a group
+with no item today still shows as `· 0` while it is the active filter, so it can always be tapped off. Both
+horizontally scrolling rows fade at their edges (`edge-fade-x`) instead of cutting a tab mid-glyph.
+
+A group label keeps one color everywhere it appears — the pill, the chip dot, the "Đang diễn ra" card — from
+`groupColorFor` in `src/theme.ts`, which hashes the label into the same 8-color palette. This is deliberately
+independent of a row's own `colorId`, which is free choice per item and drives its timeline dot and card border.
+Two different labels can hash to the same color; the text is the identifier, the color is only for scanning.
+
 ## Toasts
 
 In-app feedback (`Cài đặt / Báo thức` results, import fixes, template skips) renders as a stack of at most

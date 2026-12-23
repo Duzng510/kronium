@@ -1,18 +1,21 @@
 import type { ScheduleItem } from "../types";
-import { DAY_LABELS, reminderLabel } from "../time";
-import { colorFor } from "../theme";
+import { dayRangeLabel, reminderLabel } from "../time";
+import { colorFor, groupColorFor } from "../theme";
 
 interface Props {
   item: ScheduleItem;
   index: number;
   isLast: boolean;
+  /** False while a group filter is on: every visible row already carries that label. */
+  showGroup: boolean;
   onEdit: () => void;
   onToggle: () => void;
 }
 
-export function ItemRow({ item, index, isLast, onEdit, onToggle }: Props) {
+export function ItemRow({ item, index, isLast, showGroup, onEdit, onToggle }: Props) {
   const color = colorFor(item.colorId);
   const label = item.group.trim();
+  const groupColor = groupColorFor(label);
 
   return (
     <li className="animate-rise relative pl-7" style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
@@ -28,26 +31,28 @@ export function ItemRow({ item, index, isLast, onEdit, onToggle }: Props) {
       <button
         type="button"
         onClick={onEdit}
-        className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border p-3 pr-2 text-left transition-colors active:bg-raised ${
+        className={`flex min-h-16 w-full items-center gap-2.5 rounded-2xl border p-3 pr-2 text-left transition-colors active:bg-raised ${
           item.enabled ? `${color.edge} ${color.tint}` : "border-dashed border-line bg-surface/40 opacity-60"
         }`}
       >
-        <span className="w-16 shrink-0">
+        <span className="w-14 shrink-0">
           <span className="block text-base font-semibold tabular-nums">{item.startTime}</span>
           <span className="block text-xs text-muted tabular-nums">{item.endTime}</span>
         </span>
 
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{item.title}</span>
-            {label && (
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${color.tint} ${color.text} border ${color.edge}`}>
+          <span className="block truncate text-[15px] font-medium">{item.title}</span>
+          <span className="mt-0.5 flex items-center gap-1.5">
+            {showGroup && label && (
+              <span
+                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${groupColor.edge} ${groupColor.tint} ${groupColor.text}`}
+              >
                 {label}
               </span>
             )}
-          </span>
-          <span className="mt-0.5 block truncate text-xs text-muted">
-            {item.daysOfWeek.length === 7 ? "Mỗi ngày" : item.daysOfWeek.map((day) => DAY_LABELS[day]).join(" ")} · {reminderLabel(item.remindBeforeMinutes)}
+            <span className="min-w-0 truncate text-xs text-muted">
+              {dayRangeLabel(item.daysOfWeek)} · {reminderLabel(item.remindBeforeMinutes)}
+            </span>
           </span>
           {item.note && <span className="mt-0.5 block truncate text-xs text-muted/80">{item.note}</span>}
         </span>

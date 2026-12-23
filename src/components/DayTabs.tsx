@@ -12,7 +12,7 @@ export function DayTabs({ selected, today, counts, onSelect }: Props) {
     <div
       role="tablist"
       aria-label="Chọn thứ"
-      className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
+      className="no-scrollbar edge-fade-x -mx-4 flex gap-2 overflow-x-auto px-4"
     >
       {WEEK_ORDER.map((day) => {
         const active = day === selected;

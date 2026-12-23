@@ -8,7 +8,7 @@ import {
   pickOngoing,
   relativeDayLabel,
 } from "../time";
-import { colorFor } from "../theme";
+import { colorFor, groupColorFor } from "../theme";
 import { BellIcon, PlayIcon } from "./icons";
 
 interface Props {
@@ -24,8 +24,8 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 function ProgressRing({ percent, strokeClass }: { percent: number; strokeClass: string }) {
   const offset = CIRCUMFERENCE * (1 - Math.min(100, Math.max(0, percent)) / 100);
   return (
-    <div className="relative h-20 w-20 shrink-0">
-      <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90" aria-hidden="true">
+    <div className="relative h-16 w-16 shrink-0">
+      <svg viewBox="0 0 80 80" className="h-16 w-16 -rotate-90" aria-hidden="true">
         <circle cx="40" cy="40" r={RADIUS} fill="none" strokeWidth="7" className="stroke-raised" />
         <circle
           cx="40"
@@ -48,7 +48,7 @@ function ProgressRing({ percent, strokeClass }: { percent: number; strokeClass: 
 }
 
 function GroupChip({ item }: { item: ScheduleItem }) {
-  const color = colorFor(item.colorId);
+  const color = groupColorFor(item.group.trim());
   if (item.group.trim() === "") return null;
   return (
     <span
@@ -76,22 +76,24 @@ export function NowCard({ items, now, onFocus, focusPreset }: Props) {
     const percent = total <= 0 ? 100 : Math.min(100, Math.max(0, (done / total) * 100));
     const color = colorFor(ongoing.item.colorId);
     return (
-      <section className="animate-rise rounded-3xl border border-line bg-surface p-5">
+      <section className="animate-rise rounded-3xl border border-line bg-surface p-4">
         <header className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
           <span className={`h-2 w-2 rounded-full ${color.dot}`} />
           Đang diễn ra
-          <span className="ml-auto normal-case tracking-normal tabular-nums">
+          <span className="ml-auto whitespace-nowrap normal-case tracking-normal tabular-nums">
             kết thúc {formatClock(ongoing.end)}
           </span>
         </header>
 
-        <div className="mt-4 flex items-center gap-4">
+        <div className="mt-3 flex items-center gap-3">
           <ProgressRing percent={percent} strokeClass={color.stroke} />
           <div className="min-w-0">
-            <h2 className="truncate text-xl leading-tight font-semibold">{ongoing.item.title}</h2>
+            <h2 className="line-clamp-2 text-lg leading-tight font-semibold">{ongoing.item.title}</h2>
             <p className="mt-1 text-sm text-muted tabular-nums">
-              {ongoing.item.startTime}–{ongoing.item.endTime} · còn{" "}
-              <span className="font-medium text-ink">{countdownText(ongoing.end.getTime() - stamp)}</span>
+              {ongoing.item.startTime}–{ongoing.item.endTime}{" "}
+              <span className="whitespace-nowrap font-medium text-ink">
+                · còn {countdownText(ongoing.end.getTime() - stamp)}
+              </span>
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <GroupChip item={ongoing.item} />
@@ -104,7 +106,7 @@ export function NowCard({ items, now, onFocus, focusPreset }: Props) {
         <button
           type="button"
           onClick={() => onFocus(focusPreset)}
-          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line bg-raised text-sm font-semibold text-ink active:bg-line"
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line bg-raised text-sm font-semibold text-ink active:bg-line"
         >
           <PlayIcon className="h-4 w-4" />
           Tập trung {focusPreset} phút
@@ -116,23 +118,27 @@ export function NowCard({ items, now, onFocus, focusPreset }: Props) {
   if (next) {
     const upcoming = occurrences.filter((entry) => entry.start.getTime() > stamp).slice(1, 4);
     return (
-      <section className="animate-rise rounded-3xl border border-line bg-surface p-5">
+      <section className="animate-rise rounded-3xl border border-line bg-surface p-4">
         <header className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
           <BellIcon className="h-4 w-4" />
           Sắp tới
-          <span className="ml-auto normal-case tracking-normal">{relativeDayLabel(next.start, now)}</span>
+          <span className="ml-auto whitespace-nowrap normal-case tracking-normal">{relativeDayLabel(next.start, now)}</span>
         </header>
         <div className="mt-3">
-          <h2 className="truncate text-xl leading-tight font-semibold">{next.item.title}</h2>
+          <h2 className="line-clamp-2 text-lg leading-tight font-semibold">{next.item.title}</h2>
           <p className="mt-1 text-sm text-muted">
-            {next.item.startTime}–{next.item.endTime} · Thứ {dayLabel(next.start.getDay())}
-            {next.item.remindBeforeMinutes > 0 && ` · nhắc trước ${next.item.remindBeforeMinutes} phút`}
+            <span className="whitespace-nowrap tabular-nums">
+              {next.item.startTime}–{next.item.endTime} · Thứ {dayLabel(next.start.getDay())}
+            </span>
+            {next.item.remindBeforeMinutes > 0 && (
+              <span className="whitespace-nowrap"> · nhắc trước {next.item.remindBeforeMinutes} phút</span>
+            )}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <GroupChip item={next.item} />
           </div>
         </div>
-        <p className="mt-4 text-3xl font-semibold tabular-nums text-accent">
+        <p className="mt-3 whitespace-nowrap text-3xl font-semibold tabular-nums text-accent">
           {countdownText(next.start.getTime() - stamp)}
         </p>
         <p className="text-xs text-muted">đến lúc bắt đầu</p>
