@@ -19,6 +19,7 @@ import {
 import type { TemplateId } from "./templates";
 import { templateById } from "./templates";
 import { createNote, editNote, loadNotes, saveNotes, sortNotes, togglePin } from "./notes";
+import { TOAST_LIFETIME_MS, owedMs, resumeDeadline } from "./toastDrag";
 import type { NotificationStatus } from "./notifications";
 import {
   cancelFocusAlert,
@@ -52,8 +53,14 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { TemplateSheet } from "./components/TemplateSheet";
 import { NotesPanel } from "./components/NotesPanel";
 import { PomodoroPanel } from "./components/PomodoroPanel";
-import { ToastStack } from "./components/ToastStack";
+import { MAX_VISIBLE_TOASTS, ToastStack } from "./components/ToastStack";
 import { PlusIcon, NotesIcon, SlidersIcon, TimerIcon } from "./components/icons";
+
+/**
+ * How many lines of a grouped warning stay on the card. Past this the count takes over, because a
+ * fourth line pushes the card into the header of the screen it is meant to inform.
+ */
+const GROUP_VISIBLE_LINES = 3;
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   weekday: "long",
@@ -87,14 +94,85 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const pushToast = useCallback((title: string, body: string) => {
-    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, title, body }]);
-    window.setTimeout(() => setToasts((prev) => prev.filter((toast) => toast.id !== id)), 6000);
+  // One clock per toast. `remaining` is snapshotted the moment a finger lands, so the time the card
+  // spent under a held finger is never charged to the user.
+  const clocks = useRef(new Map<string, { deadline: number; remaining: number; timer: number | null }>());
+
+  const armToast = useCallback((id: string, deadline: number) => {
+    const clock = clocks.current.get(id);
+    if (!clock) return;
+    if (clock.timer !== null) window.clearTimeout(clock.timer);
+    clock.deadline = deadline;
+    clock.timer = window.setTimeout(() => {
+      clocks.current.delete(id);
+      setToasts((prev) => prev.filter((toast) => toast.id !== id));
+    }, Math.max(0, deadline - Date.now()));
   }, []);
 
+  const pushToast = useCallback(
+    (title: string, body: string) => {
+      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const deadline = Date.now() + TOAST_LIFETIME_MS;
+      clocks.current.set(id, { deadline, remaining: TOAST_LIFETIME_MS, timer: null });
+      setToasts((prev) => [...prev.slice(-(MAX_VISIBLE_TOASTS - 1)), { id, title, body }]);
+      armToast(id, deadline);
+    },
+    [armToast],
+  );
+
+  const pushToastGroup = useCallback(
+    (title: string, lines: readonly string[]) => {
+      if (lines.length === 0) return;
+      const shown = lines.slice(0, GROUP_VISIBLE_LINES);
+      const hidden = lines.length - shown.length;
+      pushToast(title, hidden > 0 ? [...shown, `và ${hidden} nữa.`].join("\n") : shown.join("\n"));
+    },
+    [pushToast],
+  );
+
   const dismissToast = useCallback((id: string) => {
+    const clock = clocks.current.get(id);
+    if (clock && clock.timer !== null) window.clearTimeout(clock.timer);
+    clocks.current.delete(id);
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
+  }, []);
+
+  const holdToast = useCallback((id: string) => {
+    const clock = clocks.current.get(id);
+    if (!clock) return;
+    clock.remaining = owedMs(clock.deadline, Date.now());
+    if (clock.timer !== null) window.clearTimeout(clock.timer);
+    clock.timer = null;
+  }, []);
+
+  const releaseToast = useCallback(
+    (id: string) => {
+      const clock = clocks.current.get(id);
+      if (!clock) return;
+      armToast(id, resumeDeadline(Date.now(), clock.remaining));
+    },
+    [armToast],
+  );
+
+  // Eviction, dismissal and expiry all empty the stack from different directions; this is what keeps
+  // the map from outliving a toast that left without going through `dismissToast`.
+  useEffect(() => {
+    const live = new Set(toasts.map((toast) => toast.id));
+    for (const [id, clock] of clocks.current) {
+      if (live.has(id)) continue;
+      if (clock.timer !== null) window.clearTimeout(clock.timer);
+      clocks.current.delete(id);
+    }
+  }, [toasts]);
+
+  useEffect(() => {
+    const map = clocks.current;
+    return () => {
+      for (const clock of map.values()) {
+        if (clock.timer !== null) window.clearTimeout(clock.timer);
+      }
+      map.clear();
+    };
   }, []);
 
   const changeTheme = useCallback((preference: ThemePreference) => {
@@ -246,7 +324,7 @@ export default function App() {
     setItems(result.items);
     setGroupFilter(null);
     setShowTemplates(false);
-    for (const reason of result.skipped) pushToast("Bỏ qua mục mẫu", reason);
+    pushToastGroup("Bỏ qua mục mẫu", result.skipped);
     pushToast(
       "Đã thêm lịch mẫu",
       result.added.length > 0
@@ -376,7 +454,7 @@ export default function App() {
     setGroupFilter(null);
     // `null` is "this file says nothing about notes" (a v1/v2 file) — the stored notes must survive it.
     if (result.notes !== null) setNotes(sortNotes(result.notes));
-    for (const warning of result.warnings) pushToast("Đã sửa khi import", warning);
+    pushToastGroup("Đã sửa khi import", result.warnings);
     pushToast(
       "Đã import",
       result.notes === null
@@ -566,7 +644,12 @@ export default function App() {
         />
       )}
 
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <ToastStack
+        toasts={toasts}
+        onDismiss={dismissToast}
+        onHold={holdToast}
+        onRelease={releaseToast}
+      />
     </div>
   );
 }

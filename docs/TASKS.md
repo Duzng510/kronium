@@ -10,13 +10,14 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T003 | Add a light theme with an Auto/Sáng/Tối switch             | REVIEW  | `feat/t003-light-theme`           | [T003](tasks/T003-light-theme.md)              | —       |
 | T004 | Add schedule templates (Sinh viên / Người đi làm) that append into the current plan | REVIEW | `feat/t004-schedule-templates` | [T004](tasks/T004-schedule-templates.md) | — |
 | T005 | Add a side notes panel, exported with the schedule in one v3 JSON file | REVIEW | `feat/t005-notes` | [T005](tasks/T005-notes.md) | T004 (git only) |
+| T006 | Swipe to dismiss in-app toasts; group repeated warnings into one card | REVIEW | `fix/t006-toast-swipe-dismiss` | [T006](tasks/T006-toast-swipe-dismiss.md) | — |
 | T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
 | T008 | Sync notifications by diff instead of cancelling and rescheduling every entry | TODO | — | — | T007 (git only) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
-<https://github.com/Duzng510/kronium/pull/5>, <https://github.com/Duzng510/kronium/pull/7> (this branch).
-PR #6 carries `fix/t006-toast-swipe-dismiss`, whose own `T006` row lives on that branch rather than here.
+<https://github.com/Duzng510/kronium/pull/5>, <https://github.com/Duzng510/kronium/pull/6>,
+<https://github.com/Duzng510/kronium/pull/7> (this branch).
 
 T002 landed on `main` @ `5df25477eefc4e6bcef44bb8496593b7466e3092` (PR #2, merged 2026-12-20). PR #1 is
 merged at `c068270` while T001 still reads `REVIEW` — its row stays open on purpose, because the task owes
@@ -35,15 +36,23 @@ row appears only there. Merging #4 first shrinks PR #5 to its own commit. Its ro
 reason: the gate, 195 law assertions with all 15 mutations caught and a live browser pass are recorded in its
 doc, but the panel has not been seen on a phone.
 
+T006 landed on `main` @ `6fd0402` (PR #6, merged 2026-12-23) and its row stays `REVIEW` on the same footing as
+T001's: the gate, 198 law assertions with 42 mutants killed and a pointer-event pass in the dev browser are
+recorded in its doc, but what it still owes is a real thumb on a real phone. The second half of the same owner
+request — fuller, whole-week schedule templates — was deliberately kept off that branch so a template rewrite
+could not hide a gesture regression. That half is T007, and its spec is now confirmed: the two 12-bloc tables and
+the 63 armed alerts they produce (9 armed blocs × 7 days, since `enabled: false` blocs never reach
+`buildScheduledNotifications`). Whether that many entries survive the current `syncNotifications` sweep is T008.
+
 T007 is committed on `feat/t007-template-full-week`, cut from `main` @ `40b9dff`, and open as PR #7. Its
 twelve-bloc tables and the **63-armed-entry** reading were confirmed in chat before any code was written, which is
 why the branch carries no change to `src/notifications.ts`: the templates arm 5 student + 4 worker blocs and every
 bloc repeats on all 7 days, so `5 + 4` × 7 = 63 pending notifications, matching the 9/11/10/11/10/11/9 a-day
 budget. An earlier draft of this row said 168, which counted all 24 blocs and ignored
 `buildScheduledNotifications` skipping `enabled: false` (`src/notifications.ts:124`). Its row stays `REVIEW`
-because the sheet has not been seen on a phone and no armed template bloc has been confirmed to fire there. This
-branch predates T006's registry row, so merging both adds two rows to the same table — the conflict is textual
-only.
+because the sheet has not been seen on a phone and no armed template bloc has been confirmed to fire there.
+`main` @ `6fd0402` is merged into this branch: the two sides touched `README.md` and this table only, so the
+conflict was textual and no T006 gesture code was rewritten here.
 
 T008 exists because measuring T007's alarm budget surfaced a cost that is not T007's to fix: `syncNotifications`
 cancels every scheduled entry and re-schedules the whole list on each save, and Capacitor's
