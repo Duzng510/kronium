@@ -105,6 +105,21 @@
   }
 }
 
+/*
+ * Horizontal scrollers (day tabs, group chips) cut a tab mid-glyph at both edges. A mask fade reads
+ * as "there is more this way" without a scrollbar. It stays under the scrollers' own 16px inset
+ * padding, so the first and last tab are never dimmed while the row is at rest.
+ */
+@utility edge-fade-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black 14px,
+    black calc(100% - 14px),
+    transparent 100%
+  );
+}
+
 @keyframes kronium-sheet-in {
   from {
     transform: translateY(100%) scale(0.98);

@@ -36,6 +36,18 @@ export function colorFor(colorId: number): ItemColor {
   return ITEM_COLORS[clampColorId(colorId)] ?? ITEM_COLORS[DEFAULT_COLOR_ID];
 }
 
+/**
+ * One color per group label, independent of the row's own `colorId`. `colorId` is free choice per
+ * item, so two rows labelled "Cá nhân" can carry different colors and the pill stops being scannable.
+ * A hash of the label keeps the mapping stable across restarts and needs no storage key; two distinct
+ * labels can land on the same color, which costs nothing but a shared tint.
+ */
+export function groupColorFor(label: string): ItemColor {
+  let sum = 0;
+  for (let i = 0; i < label.length; i += 1) sum = (sum * 31 + label.charCodeAt(i)) % ITEM_COLORS.length;
+  return ITEM_COLORS[sum] ?? ITEM_COLORS[DEFAULT_COLOR_ID];
+}
+
 /** The distinct group labels present in the schedule, in order of first appearance. */
 export function existingGroups(items: ScheduleItem[]): string[] {
   const seen = new Set<string>();

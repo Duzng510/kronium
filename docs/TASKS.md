@@ -17,7 +17,9 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
 <https://github.com/Duzng510/kronium/pull/5>, <https://github.com/Duzng510/kronium/pull/6>,
-<https://github.com/Duzng510/kronium/pull/7> (this branch).
+<https://github.com/Duzng510/kronium/pull/7> — all merged.
+PR #8 (`fix/ui-truncation-density`, this branch) is the day-list polish the owner asked for on 2026-12-23. It
+carries no row above by the owner's instruction: one row = one task is the registry rule, and this is not a task.
 
 T002 landed on `main` @ `5df25477eefc4e6bcef44bb8496593b7466e3092` (PR #2, merged 2026-12-20). PR #1 is
 merged at `c068270` while T001 still reads `REVIEW` — its row stays open on purpose, because the task owes
@@ -44,15 +46,17 @@ could not hide a gesture regression. That half is T007, and its spec is now conf
 the 63 armed alerts they produce (9 armed blocs × 7 days, since `enabled: false` blocs never reach
 `buildScheduledNotifications`). Whether that many entries survive the current `syncNotifications` sweep is T008.
 
-T007 is committed on `feat/t007-template-full-week`, cut from `main` @ `40b9dff`, and open as PR #7. Its
-twelve-bloc tables and the **63-armed-entry** reading were confirmed in chat before any code was written, which is
-why the branch carries no change to `src/notifications.ts`: the templates arm 5 student + 4 worker blocs and every
-bloc repeats on all 7 days, so `5 + 4` × 7 = 63 pending notifications, matching the 9/11/10/11/10/11/9 a-day
-budget. An earlier draft of this row said 168, which counted all 24 blocs and ignored
-`buildScheduledNotifications` skipping `enabled: false` (`src/notifications.ts:124`). Its row stays `REVIEW`
-because the sheet has not been seen on a phone and no armed template bloc has been confirmed to fire there.
-`main` @ `6fd0402` is merged into this branch: the two sides touched `README.md` and this table only, so the
-conflict was textual and no T006 gesture code was rewritten here.
+T007 landed on `main` @ `0bbd524` (PR #7, merged 2026-12-23). Its twelve-bloc tables and the **63-armed-entry**
+reading were confirmed in chat before any code was written, which is why the branch carries no change to
+`src/notifications.ts`: the templates arm 5 student + 4 worker blocs and every bloc repeats on all 7 days, so
+`5 + 4` × 7 = 63 pending notifications, matching the 9/11/10/11/10/11/9 a-day budget. An earlier draft of this row
+said 168, which counted all 24 blocs and ignored `buildScheduledNotifications` skipping `enabled: false`
+(`src/notifications.ts:124`). `main` @ `6fd0402` was merged into the branch before landing: the two sides touched
+`README.md` and this table only, so the conflict was textual and no T006 gesture code was rewritten.
+
+The row stays `REVIEW` on T001's footing — merged, but not closed. The owner ran a build of it on a phone on
+2026-12-23 and reported the day list working, which retires "the sheet has never been seen on a device". What is
+still owed is one armed template bloc confirmed to actually fire there, and the preview sheet's scroll geometry.
 
 T008 exists because measuring T007's alarm budget surfaced a cost that is not T007's to fix: `syncNotifications`
 cancels every scheduled entry and re-schedules the whole list on each save, and Capacitor's
