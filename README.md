@@ -9,6 +9,17 @@ off when the app is closed.
 - Stack: Vite + React + TypeScript + Tailwind v4, wrapped by Capacitor (`@capacitor/local-notifications`)
 - The UI is Vietnamese-only. On-screen labels are quoted below exactly as the app renders them.
 
+## Status
+
+Stage **prototype** — working app, no single gate yet; see [AGENTS.md](AGENTS.md) and
+[docs/TASKS.md](docs/TASKS.md).
+
+## Requirements
+
+- Node.js with npm; the dependency tree is pinned by `package-lock.json`.
+- For the APK: Android SDK and JDK 21 — the version pinned as `JAVA_VERSION` in
+  `.github/workflows/build-apk.yml` — or use that workflow instead of a local SDK.
+
 ## Run in the browser
 
 ```bash
@@ -134,10 +145,22 @@ every 4 sessions; once a break ends the timer returns to idle. Stats count sessi
 device-local day and keep the last 60 days. When a session or a break ends the app fires notification
 `950` — on Android that happens even with the app closed.
 
-## Checks
+## The gate
+
+No single `tools/verify.sh` exists yet — the gap is recorded in [AGENTS.md](AGENTS.md) §6. The checks run
+today are:
 
 ```bash
 npx tsc --noEmit
 npm run build
 npx cap sync android
 ```
+
+## Docs
+
+- Working agreement and conventions: [AGENTS.md](AGENTS.md)
+- Task registry: [docs/TASKS.md](docs/TASKS.md); per-task evidence: `docs/tasks/`
+
+## Licence
+
+MIT — see [LICENSE.md](LICENSE.md).
