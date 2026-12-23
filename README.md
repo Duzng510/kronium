@@ -85,6 +85,19 @@ note is never stored, `updatedAt` never precedes `createdAt`, and the list is al
 most recently edited, in the panel, in the key and in the exported file alike. Notes are not linked to schedule
 items, are not covered by the v1 → v2 migration, and travel with the schedule in the one export file.
 
+## Toasts
+
+In-app feedback (`Cài đặt / Báo thức` results, import fixes, template skips) renders as a stack of at most
+**three** cards, each living **6 seconds**. A card is a real button — tap it to dismiss — and it also swipes
+away: a horizontal drag follows the finger one-to-one and releases past **one third of the card's own width**
+flies off, while a shorter drag snaps back. A fast flick dismisses from less, and any drag past ~8px swallows
+the `click` the browser fires afterwards, so a swipe never double-dismisses. The countdown **freezes while a
+finger is on the card** and resumes on release with the time it had left, never less than 600ms; if capture is
+lost without an up or cancel event, the hold is released anyway. Every threshold is a named constant in
+`src/toastDrag.ts`, which holds no DOM code. Multiple warnings from one action arrive as a **single** card
+showing the first three lines plus `và N nữa.`, and dismiss is not undo — nothing here touches
+`syncNotifications`, so removing a card never cancels an alert.
+
 ## Pomodoro
 
 Its own key `kronium:v1:pomodoro`, separate from the schedule. Sessions advance on the wall clock
