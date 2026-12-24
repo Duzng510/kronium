@@ -22,7 +22,7 @@ export function TemplateSheet({ onClose, onApply }: Props) {
         type="button"
         aria-label="Đóng form mẫu"
         onClick={onClose}
-        className="animate-fade-in absolute inset-0 bg-black/65"
+        className="animate-fade-in absolute inset-0 bg-scrim"
       />
 
       <form

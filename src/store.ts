@@ -9,7 +9,7 @@ export const EXPORT_APP = "kronium";
 /** v2 added `colorId`/`group`; v3 added the `notes` array to the same file. */
 export const EXPORT_VERSION = 3;
 
-const MAX_TITLE = 120;
+export const MAX_TITLE = 120;
 export const MAX_NOTE = 500;
 export const MAX_GROUP = 24;
 
@@ -147,20 +147,99 @@ export function appendItems(
   return { items: merged.items, added: merged.items.slice(existing.length), skipped };
 }
 
-function parseStoredArray(raw: string | null): ScheduleItem[] | null {
-  if (raw === null) return null;
+export interface StoredRead {
+  entries: unknown[];
+  /** Why the bytes cannot be trusted, in the user's language; null when they can. */
+  detail: string | null;
+}
+
+/**
+ * "Nothing stored" and "stored but unreadable" used to answer the same empty array, and the mount effect then
+ * wrote that array back over the damaged key — the schedule and its alarms were gone. Telling them apart is
+ * what lets the caller refuse the write, so the value of a missing key stays the caller's decision.
+ */
+export function readStoredArray(raw: string): StoredRead {
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const items: ScheduleItem[] = [];
-    for (const [index, entry] of parsed.entries()) {
-      const result = coerceItem(entry, index);
-      if ("item" in result) items.push(result.item);
-    }
-    return normalizeSlots(items).items;
-  } catch {
-    return [];
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { entries: [], detail: `JSON không parse được (${reason}).` };
   }
+  if (!Array.isArray(parsed)) {
+    return { entries: [], detail: `Giá trị đã lưu là ${parsed === null ? "null" : typeof parsed}, không phải mảng.` };
+  }
+  return { entries: parsed, detail: null };
+}
+
+/**
+ * Copy bytes this build cannot read to `<key>:corrupt:<timestamp>` before anything can overwrite them. The
+ * damaged key itself is left alone, so an identical reload reuses the archive instead of stacking copies.
+ */
+function archiveCorrupt(key: string, raw: string): string | null {
+  const prefix = `${key}:corrupt`;
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const name = localStorage.key(index);
+      if (name !== null && name.startsWith(prefix) && localStorage.getItem(name) === raw) return name;
+    }
+    const name = `${prefix}:${Date.now()}`;
+    localStorage.setItem(name, raw);
+    return name;
+  } catch {
+    return null;
+  }
+}
+
+/** Archive the bytes and say, in one line the toast can show, where they went. */
+export function quarantine(key: string, raw: string, detail: string): string {
+  const archived = archiveCorrupt(key, raw);
+  return archived === null
+    ? `${detail} localStorage từ chối ghi nên bản gốc không được sao lưu.`
+    : `${detail} Bản gốc vẫn ở ${key} và được sao lưu tại ${archived}.`;
+}
+
+/**
+ * `id` is the React key of both lists and the only thing the edit / toggle / delete handlers match on, so two
+ * rows sharing one id are one row that cannot be addressed apart. Re-issuing is lossless: nothing the user sees
+ * or the alarm layer uses derives from `id` — the notification id comes from `slotNumber`.
+ */
+export function dedupeIds<T extends { id: string }>(rows: T[]): { rows: T[]; reissued: number } {
+  const seen = new Set<string>();
+  let reissued = 0;
+  const unique = rows.map((row) => {
+    if (!seen.has(row.id)) {
+      seen.add(row.id);
+      return row;
+    }
+    reissued += 1;
+    const fresh = { ...row, id: uid() };
+    seen.add(fresh.id);
+    return fresh;
+  });
+  return { rows: unique, reissued };
+}
+
+interface ItemsDecode {
+  items: ScheduleItem[];
+  detail: string | null;
+}
+
+/** Every stored row has to fit the schema: a row that does not is a row the next auto-save would delete. */
+function decodeItems(raw: string): ItemsDecode {
+  const read = readStoredArray(raw);
+  if (read.detail !== null) return { items: [], detail: read.detail };
+
+  const items: ScheduleItem[] = [];
+  const rejected: string[] = [];
+  for (const [index, entry] of read.entries.entries()) {
+    const result = coerceItem(entry, index);
+    if ("item" in result) items.push(result.item);
+    else rejected.push(result.error);
+  }
+  const detail =
+    rejected.length === 0 ? null : `${rejected.length} mục không đọc được: ${rejected.slice(0, 2).join(" ")}`;
+  return { items: normalizeSlots(dedupeIds(items).rows).items, detail };
 }
 
 export function seedItems(): ScheduleItem[] {
@@ -205,11 +284,30 @@ export function seedItems(): ScheduleItem[] {
 export interface LoadReport {
   items: ScheduleItem[];
   origin: LoadOrigin;
+  /** Set only by a `corrupt` read: what failed and where the original bytes were parked. */
+  detail: string | null;
 }
 
-/** An epoch-ms stamp from untrusted data: a finite positive number, else the fallback. */
+/**
+ * The one rule every auto-save effect obeys. While a read came back damaged the list on screen is not the whole
+ * schedule, so writing it would delete rows the user cannot see; the mutators flip the origin to `current` the
+ * moment the person acts on purpose.
+ */
+export function autoSaveAllowed(origin: LoadOrigin): boolean {
+  return origin !== "corrupt";
+}
+
+/**
+ * The largest stamp a `Date` can hold (year 275760). Past it `new Date()` is Invalid and
+ * `Intl.DateTimeFormat.prototype.format` throws `RangeError: Invalid time value` — a render failure the notes
+ * panel cannot catch, so the bound belongs in the read rather than in a try/catch around the JSX.
+ */
+export const MAX_EPOCH_MS = 8_640_000_000_000;
+
+/** An epoch-ms stamp from untrusted data: a finite positive number clamped into what a `Date` can hold, else the fallback. */
 function epochMs(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : fallback;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return fallback;
+  return Math.min(Math.trunc(value), MAX_EPOCH_MS);
 }
 
 /**
@@ -239,7 +337,8 @@ export function coerceNote(raw: unknown, index: number): { note: Note } | { erro
 
 /**
  * The v2 key wins. If only the v1 key exists, migrate one way into v2 and KEEP v1 so an older
- * app build can still read its data. Never re-seed once a migration has happened.
+ * app build can still read its data. Never re-seed once a migration has happened, and never write
+ * anything at all when the bytes on disk are damaged — a failed read is not an empty schedule.
  */
 export function loadItems(): LoadReport {
   let stored: string | null = null;
@@ -248,22 +347,28 @@ export function loadItems(): LoadReport {
     stored = localStorage.getItem(STORAGE_KEY);
     legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
   } catch {
-    return { items: seedItems(), origin: "seeded" };
+    return { items: seedItems(), origin: "seeded", detail: null };
   }
 
   if (stored !== null) {
-    return { items: parseStoredArray(stored) ?? [], origin: "current" };
+    const read = decodeItems(stored);
+    if (read.detail === null) return { items: read.items, origin: "current", detail: null };
+    return { items: read.items, origin: "corrupt", detail: quarantine(STORAGE_KEY, stored, read.detail) };
   }
 
   if (legacy !== null) {
-    const migrated = parseStoredArray(legacy) ?? [];
+    const read = decodeItems(legacy);
+    if (read.detail !== null) {
+      return { items: read.items, origin: "corrupt", detail: quarantine(LEGACY_STORAGE_KEY, legacy, read.detail) };
+    }
+    const migrated = read.items;
     saveItems(migrated);
-    return { items: migrated, origin: "migrated" };
+    return { items: migrated, origin: "migrated", detail: null };
   }
 
   const seeded = seedItems();
   saveItems(seeded);
-  return { items: seeded, origin: "seeded" };
+  return { items: seeded, origin: "seeded", detail: null };
 }
 
 export function saveItems(items: ScheduleItem[]): void {
@@ -340,12 +445,18 @@ export function parseImport(input: string): ImportResult {
     items.push(result.item);
   }
 
-  if (items.length === 0) {
+  // An empty `items` array is a backup of an emptied schedule, which is a state the app itself can produce.
+  // Rows that were present and all failed to coerce are a different thing: restoring that would be a wipe.
+  if (rawItems.length > 0 && items.length === 0) {
     const detail = warnings[0] ? ` ${warnings[0]}` : "";
     return { items: [], notes: null, warnings, error: `Không có mục lịch hợp lệ nào trong file.${detail}` };
   }
 
-  const fixed = normalizeSlots(items);
+  const deduped = dedupeIds(items);
+  if (deduped.reissued > 0) {
+    warnings.push(`Đã cấp lại ${deduped.reissued} id mục lịch bị trùng nhau.`);
+  }
+  const fixed = normalizeSlots(deduped.rows);
   if (fixed.reassigned > 0) {
     warnings.push(`Đã gán lại ${fixed.reassigned} slotNumber bị thiếu hoặc trùng nhau.`);
   }
@@ -368,5 +479,9 @@ function readNotesField(parsed: unknown, warnings: string[]): Note[] | null {
     warnings.push("Mục `notes` không có ghi chú hợp lệ nào — giữ nguyên ghi chú đang có trên máy.");
     return null;
   }
-  return notes;
+  const unique = dedupeIds(notes);
+  if (unique.reissued > 0) {
+    warnings.push(`Đã cấp lại ${unique.reissued} id ghi chú bị trùng nhau.`);
+  }
+  return unique.rows;
 }

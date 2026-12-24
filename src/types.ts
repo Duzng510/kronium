@@ -35,7 +35,11 @@ export interface Note {
   pinned: boolean;
 }
 
-export type LoadOrigin = "current" | "migrated" | "seeded";
+/**
+ * `corrupt` means a key held bytes this build could not read: nothing was written and auto-save stays halted.
+ * It is never folded into `current`, because an unreadable schedule is not an empty one.
+ */
+export type LoadOrigin = "current" | "migrated" | "seeded" | "corrupt";
 
 export type PomodoroPhase = "work" | "short" | "long";
 

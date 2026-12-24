@@ -3,6 +3,7 @@ import type { PermissionState } from "@capacitor/core";
 import { LocalNotifications, Weekday } from "@capacitor/local-notifications";
 import type { LocalNotificationSchema } from "@capacitor/local-notifications";
 import type { PomodoroSession, ScheduleItem } from "./types";
+import { createSyncGuard } from "./syncGuard";
 import {
   SCHEDULED_ID_BASE,
   TEST_NOTIFICATION_ID,
@@ -146,7 +147,7 @@ export function buildScheduledNotifications(items: ScheduleItem[]): LocalNotific
  * Only ids >= 1000 are cancelled so the test button's id 999 is never dropped mid-flight.
  * Returns a reminder for the user, or null when everything is fine.
  */
-export async function syncNotifications(items: ScheduleItem[]): Promise<string | null> {
+async function rewriteAlerts(items: ScheduleItem[]): Promise<string | null> {
   if (!isNative) return null;
   try {
     await ensureChannel();
@@ -167,6 +168,13 @@ export async function syncNotifications(items: ScheduleItem[]): Promise<string |
     return `Không đồng bộ được báo thức: ${messageOf(error)}`;
   }
 }
+
+/**
+ * A schedule edit rewrites shared state: the sync reads the pending alarms, cancels them, then re-schedules from
+ * the list it was handed. Two of those overlapping let the older list become the last writer, so the guard keeps a
+ * sync alone while it runs and drops one that was overtaken before its turn.
+ */
+export const syncNotifications = createSyncGuard(rewriteAlerts);
 
 export async function testNotification(): Promise<string | null> {
   const title = "Kronium đã sẵn sàng";

@@ -11,12 +11,13 @@ off when the app is closed.
 
 ## Status
 
-Stage **prototype** — working app, no single gate yet; see [AGENTS.md](AGENTS.md) and
-[docs/TASKS.md](docs/TASKS.md).
+Stage **prototype** — working app, single report-only gate (`tools/verify.sh`), no device smoke yet; see
+[AGENTS.md](AGENTS.md) and [docs/TASKS.md](docs/TASKS.md).
 
 ## Requirements
 
-- Node.js with npm; the dependency tree is pinned by `package-lock.json`.
+- Node.js 22.12 or newer with npm (`vitest` declares that engine floor, and CI uses 24); the dependency tree is
+  pinned by `package-lock.json`. Tests need `npm ci`, not `npm ci --omit=dev`.
 - For the APK: Android SDK and JDK 21 — the version pinned as `JAVA_VERSION` in
   `.github/workflows/build-apk.yml` — or use that workflow instead of a local SDK.
 
@@ -62,18 +63,29 @@ Download `app-debug.apk` from the run's **Artifacts** section and install it dir
 ## Data
 
 Key `kronium:v2:items`. Each item holds `id`, `slotNumber` (unique, generates the notification ID
-`1000 + slotNumber * 10 + weekday`), `title`, `daysOfWeek` (0 = Sunday … 6 = Saturday), `startTime`,
-`endTime`, `remindBeforeMinutes` (0–1439), `note`, `enabled`, `colorId` (0–7, an index into the fixed
-palette), `group` (free-form label, at most 24 characters, empty = unclassified).
+`1000 + slotNumber * 10 + weekday`), `title` (at most 120 characters), `daysOfWeek` (0 = Sunday … 6 = Saturday),
+`startTime`, `endTime`, `remindBeforeMinutes` (0–1439), `note` (at most 500 characters), `enabled`, `colorId` (0–7,
+an index into the fixed palette), `group` (free-form label, at most 24 characters, empty = unclassified). Those
+three limits are declared once, in `src/store.ts`, and the edit sheet reads them from there for its inputs.
 
 The first time the app opens on a new build, data is read from `kronium:v1:items`, filled with
 `colorId = 0` / `group = ""` and written to the v2 key; **the v1 key is left untouched**, so
 `slotNumber` — and the whole alert schedule — stays the same.
 
+When a key holds bytes the app cannot read — truncated JSON, a value that is not an array, a row that will not
+fit the schema — the read is reported **corrupt**, not empty: whatever survived is shown, nothing is written
+back, and the original bytes are copied to `kronium:v2:items:corrupt:<timestamp>` (notes:
+`kronium:v1:notes:corrupt:<timestamp>`) so they stay recoverable. Auto-save resumes the moment you act on
+purpose — an import, or any add / edit / delete / toggle — and the toast names the archive key. A key that was
+never written stays an empty schedule, which is still legal.
+
 Export/Import JSON carries `version: 3` and holds **both** arrays — `items` and `notes` — in one file. Opening
 a `version: 1` or `version: 2` file still works: a file with no `notes` field leaves the notes on the device
-untouched, while `"notes": []` is read as an explicit clear. A missing or duplicated `slotNumber` is
-re-assigned. The three sample items load only when neither key has ever
+untouched, while `"notes": []` is read as an explicit clear. A file with `"items": []` is a backup of an emptied
+schedule and restores to exactly that; a file whose rows are all invalid is refused instead, because importing it
+would be a wipe. A missing or duplicated `slotNumber` is
+re-assigned, and a duplicated `id` gets a fresh one so two rows never share a key — an import says how many it
+re-issued, a stored list is repaired without a message. The three sample items load only when neither key has ever
 existed; delete every entry and the app will not re-seed itself.
 
 Two ready-made timetables, **Sinh viên** and **Người đi làm**, live in `src/templates.ts` and are reached from
@@ -102,7 +114,9 @@ device dark-mode setting and re-reads it while the app is open. The switch is un
 Side notes are free text that is not an appointment: **Ghi chú** (the notepad button in the header). They live
 on their own key `kronium:v1:notes` as `{ id, text, createdAt, updatedAt, pinned }`, with `text` capped at the
 same 500 characters an item's note already uses — so moving a line between the two never truncates it. A blank
-note is never stored, `updatedAt` never precedes `createdAt`, and the list is always ordered pinned-first then
+note is never stored, `updatedAt` never precedes `createdAt`, and both stamps are clamped into the range a
+`Date` can hold (an absurd number from a hand-edited file becomes the furthest representable date rather than
+crashing the panel), and the list is always ordered pinned-first then
 most recently edited, in the panel, in the key and in the exported file alike. Notes are not linked to schedule
 items, are not covered by the v1 → v2 migration, and travel with the schedule in the one export file.
 
@@ -142,19 +156,32 @@ Its own key `kronium:v1:pomodoro`, separate from the schedule. Sessions advance 
 (`endsAt`), so the timer stays correct while the app is closed and rolls forward into the break phase
 when reopened. Fixed presets of 15/25/50 minutes, a 5-minute short break, a 15-minute long break after
 every 4 sessions; once a break ends the timer returns to idle. Stats count sessions and minutes per
-device-local day and keep the last 60 days. When a session or a break ends the app fires notification
-`950` — on Android that happens even with the app closed.
+device-local day and keep the last 60 days. Pomodoro alerts share the single id `950`, so only one entry is ever
+armed: while the app is open a phase change re-arms it for the phase that just started, which is why both a session
+and a break announce their end. With the app closed only the entry that was armed when the app last ran goes off
+(scheduled with `allowWhileIdle`, so it is meant to survive Doze — not yet measured on a device), and a break that
+began while the app was shut never announces itself, because nothing re-armed `950` after that alert fired.
 
 ## The gate
 
-No single `tools/verify.sh` exists yet — the gap is recorded in [AGENTS.md](AGENTS.md) §6. The checks run
-today are:
+One command, report-only:
 
 ```bash
-npx tsc --noEmit
-npm run build
-npx cap sync android
+tools/verify.sh
 ```
+
+It checks `node`/`npm`/lockfile/`node_modules` as preconditions (a missing precondition is a FAIL, never a
+skip), then `tsc --noEmit`, `vitest run`, `vite build`, the bundle sizes, and finally that it wrote nothing.
+It deliberately does **not** run `npx cap sync android`: that rewrites
+`android/app/src/main/assets/public`, and a gate must not repair the tree it audits. Run it yourself when you
+want the Android assets refreshed:
+
+```bash
+npm run build && npx cap sync android
+```
+
+The checks it cannot run yet — linter, component tests, device smoke, bundle-size budget — are listed as
+`GAP` lines in its own output and recorded in [AGENTS.md](AGENTS.md) §4 and §6.
 
 ## Docs
 
