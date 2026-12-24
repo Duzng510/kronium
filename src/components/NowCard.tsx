@@ -128,7 +128,7 @@ export function NowCard({ items, now, onFocus, focusPreset }: Props) {
           <h2 className="line-clamp-2 text-lg leading-tight font-semibold">{next.item.title}</h2>
           <p className="mt-1 text-sm text-muted">
             <span className="whitespace-nowrap tabular-nums">
-              {next.item.startTime}–{next.item.endTime} · Thứ {dayLabel(next.start.getDay())}
+              {next.item.startTime}–{next.item.endTime} · {dayLabel(next.start.getDay())}
             </span>
             {next.item.remindBeforeMinutes > 0 && (
               <span className="whitespace-nowrap"> · nhắc trước {next.item.remindBeforeMinutes} phút</span>

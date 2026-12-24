@@ -16,6 +16,7 @@ import {
   parseTime,
   pickNext,
   pickOngoing,
+  relativeDayLabel,
   reminderLabel,
   startOfDay,
   toMinutes,
@@ -70,6 +71,17 @@ describe("dayLabel", () => {
     expect(dayLabel(6)).toBe("T7");
     expect(dayLabel(7)).toBe("CN");
     expect(dayLabel(-1)).toBe("T7");
+  });
+});
+
+describe("relativeDayLabel", () => {
+  it("says today and tomorrow, then uses the same short day names as the week chips", () => {
+    const thursday = new Date(2026, 11, 24);
+
+    expect(relativeDayLabel(thursday, thursday)).toBe("Hôm nay");
+    expect(relativeDayLabel(new Date(2026, 11, 25), thursday)).toBe("Ngày mai");
+    expect(relativeDayLabel(new Date(2026, 11, 27), thursday)).toBe("CN");
+    expect(relativeDayLabel(new Date(2026, 11, 29), thursday)).toBe("T3");
   });
 });
 

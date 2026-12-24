@@ -165,7 +165,7 @@ export function relativeDayLabel(start: Date, now: Date): string {
   );
   if (days <= 0) return "Hôm nay";
   if (days === 1) return "Ngày mai";
-  return `Thứ ${dayLabel(start.getDay())}`;
+  return dayLabel(start.getDay());
 }
 
 export const REMINDER_CHOICES = [0, 5, 10, 15, 30, 60, 120] as const;
