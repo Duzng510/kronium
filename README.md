@@ -155,8 +155,11 @@ Its own key `kronium:v1:pomodoro`, separate from the schedule. Sessions advance 
 (`endsAt`), so the timer stays correct while the app is closed and rolls forward into the break phase
 when reopened. Fixed presets of 15/25/50 minutes, a 5-minute short break, a 15-minute long break after
 every 4 sessions; once a break ends the timer returns to idle. Stats count sessions and minutes per
-device-local day and keep the last 60 days. When a session or a break ends the app fires notification
-`950` — on Android that happens even with the app closed.
+device-local day and keep the last 60 days. Pomodoro alerts share the single id `950`, so only one entry is ever
+armed: while the app is open a phase change re-arms it for the phase that just started, which is why both a session
+and a break announce their end. With the app closed only the entry that was armed when the app last ran goes off
+(scheduled with `allowWhileIdle`, so it is meant to survive Doze — not yet measured on a device), and a break that
+began while the app was shut never announces itself, because nothing re-armed `950` after that alert fired.
 
 ## The gate
 

@@ -66,7 +66,7 @@ single gate, so none of this was checkable before it was fixed.
   for an entry the user switched off. Cheapest fix only — a generation token that blocks a superseded
   `schedule()` — and the finding is appended to T008's existing registry line as an acceptance criterion.
   Done as `src/syncGuard.ts`: the token alone would abandon a half-run sweep, so the requests are also queued.
-- [ ] **8.** `README.md:155-156`: the background-alert claim is corrected to the one-notification reality.
+- [x] **8.** `README.md:155-156`: the background-alert claim is corrected to the one-notification reality.
 - [ ] **9.** UI and docs sweep, one commit each: (a) `Thứ {dayLabel}` renders "Thứ T2"/"Thứ CN"
   (`src/components/NowCard.tsx:131`, `src/time.ts:168`);
   (b) `ItemSheet.tsx:75,118,153,254` hardcodes 24/120/500 that `store.ts:12-14` owns; (c) `index.html:9`
@@ -458,6 +458,30 @@ to read there: after two quick edits, the pending count must match the *newest* 
 
 ### Step 8
 
+`- [x] done in commit` **`docs(readme): scope the pomodoro alert to the one entry it arms`** — file: `README.md`
+§Pomodoro.
+
+**The claim, measured against the code.** README said "When a session or a break ends the app fires notification
+`950` — on Android that happens even with the app closed." There is one id (src/notifications.ts:220) and each arm
+cancels it first, then schedules a single entry at the live `endsAt` (src/notifications.ts:247-260), driven by an
+effect that only runs while the app is up (src/App.tsx:266-279). So:
+
+- app open → a phase change re-arms `950` for the next phase, and both ends get announced. True.
+- app closed → the one entry that was armed fires (with `allowWhileIdle`), and nothing re-arms it, so the break
+  that begins after that is silent. The old sentence promised an alert the code cannot produce.
+
+The README now states both halves, keeps the `allowWhileIdle` intent, and labels the Doze delivery as unmeasured
+with a pointer to B2.
+
+**Why the doc moved instead of the code.** The owner chose this on 2026-12-24 for step 8: arming the break-end alert
+needs a second id or a re-arm from a background task, and neither can be written blind — B1/B2 are unmeasured, and
+inventing an alarm id would touch the id invariant this task is guarding. The mechanism stays a candidate row
+(`Not in this task`), and the new device observation is B5 below.
+
+**Limit.** Nothing in this step was executed on a device; it is a claim corrected to match the source, plus one row
+of what to check on a phone. `tools/verify.sh` is unaffected by prose, and it was run anyway: `9 checks,
+0 failure(s)`, `Tests 57 passed (57)`.
+
 ### Step 9
 
 ## Blind points that must be measured on a device
@@ -470,6 +494,7 @@ None of these were observed. Each row is the command to run and the screen to re
 | B2 | Doze / exact-alarm delivery at `at`. | Set one item to remind 1 minute out, lock the screen, wait past it with App info → Pin → Unrestricted **off**, then repeat with it **on**. | Wall-clock time the shade entry appeared vs the planned minute. |
 | B3 | `LocalNotifications.schedule` with a duplicate id (reachable after step 5 only for ids < 1000; the schedule sweep is unchanged). Step 7 also needs the overlap checked here: two edits in quick succession must leave the alarms matching the **second** list. | Apply both templates twice, then `Đồng bộ lại báo thức` and check pending count; then toggle two items back to back and re-count. | Whether pending entries equal the deduped id count, and whether they match the newest list rather than the first. |
 | B4 | The `RangeError` in step 3 was reproduced in Node and in a desktop browser from the real import path; it is **not** yet observed on the Android WebView. | Import `{"app":"kronium","version":3,"items":[],"notes":[{"id":"a","text":"x","createdAt":1000,"updatedAt":1e20}]}` on the phone, open **Ghi chú**. | Whether the panel renders before this fix (the web result was a blank screen). |
+| B5 | After step 8 README says a closed app announces the session end but not the break end. That is read off src/notifications.ts:247-260 and src/App.tsx:266-279 — one id, cancelled and re-armed only while the app runs — and has never been observed. | Start a 15-minute session, swipe the app away before it ends, keep the phone locked, then wait past the session end and past the break end. | Whether an alert appeared at the session end, and whether any second alert appeared at the break end. |
 
 ## Not in this task
 
@@ -482,7 +507,8 @@ Candidates for the next rows, found while working:
 - `readSession` (src/pomodoro.ts:197) accepts any finite `endsAt`, so an imported `1e20` makes the panel read a
   countdown of millions of years. It cannot throw and it self-corrects on the next `rollForward`, so it is cosmetic
   — worth a clamp with the same bound if anyone opens a pomodoro-hardening row.
-- Arm the break-end alert (or drop the two-phase background claim) — needs B1/B2 conditions to verify.
+- Arm the break-end alert for a closed app (a second id, or a re-arm from a background task) — step 8 corrected the
+  README to the one-entry reality instead; the mechanism still needs B1/B2/B5 conditions to verify.
 - T008: diff-based `syncNotifications`; step 7's acceptance criterion is now written into its registry line.
 - Split the remaining `App.tsx` bodies (`useSchedule`, `useNotes`, `useImportExport`) once a component test
   environment exists.
