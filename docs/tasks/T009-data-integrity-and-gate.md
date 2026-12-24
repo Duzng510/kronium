@@ -587,7 +587,11 @@ What was actually run here:
 - Actions is alive on this repo: `gh run list -L 5` shows the last four `main` pushes succeeded in 1m20s–1m31s, and
   a `workflow_dispatch` run landed on `fix/t006-toast-swipe-dismiss`, so a branch can really be gated here.
 
-**Limit.** `gate.yml` has not executed yet — its first run is this PR's own check. Recorded as pending, not green.
+**Executed.** The PR's own check ran it: [run 51499669278](https://github.com/Duzng510/kronium/actions/runs/51499669278)
+— `pull_request`, `Gate`, all six steps ✓, `Tests 58 passed (58)`, `Test Files 6 passed (6)`, `SUMMARY: 9 checks,
+0 failure(s)`, and the four `GAP` lines printed on the runner too. So the trigger is proven to fire and the gate is
+proven portable outside my shell; what is *not* proven is that a red tree reddens the job — that was probed locally,
+by exit code only.
 
 ## Blind points that must be measured on a device
 
@@ -657,14 +661,16 @@ minimum as open.
 **Registry and handoff.** `docs/TASKS.md` holds the T009 row at `DOING`; T008's row grew an acceptance clause from
 step 7 and stays `TODO`. Law 1 and law 10: the owner merges and flips `DONE` — this branch does neither.
 
-**Branch and PR.** `fix/t009-data-integrity-and-gate`, 15 commits off `main` @ `8b764a5`
-(`git merge-base main HEAD`), one PR (link below once it exists). `docs/superpowers/` is left untracked and
-unstaged, as briefed.
+**Branch and PR.** [`fix/t009-data-integrity-and-gate`](https://github.com/Duzng510/kronium/tree/fix/t009-data-integrity-and-gate)
+→ **[PR #9](https://github.com/Duzng510/kronium/pull/9)**, 15 commits off `main` @ `8b764a5`
+(`git merge-base main HEAD`). The PR body carries the test count before/after and the unproven list.
+`docs/superpowers/` was left untracked and unstaged, as briefed.
 
 ## Done when
 
 - [x] Every step above is ticked with its own commit and its own evidence block.
 - [x] `tools/verify.sh` is green on a clean clone (law 6) and its tail is pasted here.
-- [ ] Test count before/after is recorded in the PR body.
-- [x] The four blind points have a written observation or an explicit "not measured" with the recipe above.
-- [ ] Branch pushed, one PR open, row left at `DOING` for the owner to move (law 1, law 10).
+- [x] Test count before/after is recorded in the PR body.
+- [x] The blind points (five by the time step 8 added one) each have a written observation or an explicit
+  "not measured" with the recipe above.
+- [x] Branch pushed, one PR open, row left at `DOING` for the owner to move (law 1, law 10).
