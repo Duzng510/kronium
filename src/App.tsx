@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import type { Note, PomodoroRecord, ScheduleItem, ToastMessage } from "./types";
+import type { Note, ScheduleItem } from "./types";
 import { DAY_LABELS, formatClock } from "./time";
 import { existingGroups } from "./theme";
 import type { ThemePreference } from "./appearance";
@@ -20,31 +20,18 @@ import {
 import type { TemplateId } from "./templates";
 import { templateById } from "./templates";
 import { createNote, editNote, loadNotes, saveNotes, sortNotes, togglePin } from "./notes";
-import { TOAST_LIFETIME_MS, owedMs, resumeDeadline } from "./toastDrag";
 import type { NotificationStatus } from "./notifications";
 import {
-  cancelFocusAlert,
   ensurePermissions,
   openExactAlarmSettings,
   readStatus,
-  scheduleFocusAlert,
   setWebNotifier,
   syncNotifications,
   testNotification,
 } from "./notifications";
-import {
-  abandonSession,
-  clampPreset,
-  clockText,
-  completeNow,
-  loadRecord,
-  pauseSession,
-  remainingMs,
-  resumeSession,
-  rollForward,
-  saveRecord,
-  startWork,
-} from "./pomodoro";
+import { clockText, remainingMs } from "./pomodoro";
+import { usePomodoro } from "./usePomodoro";
+import { useToasts } from "./useToasts";
 import { NowCard } from "./components/NowCard";
 import { DayTabs } from "./components/DayTabs";
 import { GroupChips } from "./components/GroupChips";
@@ -54,14 +41,8 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { TemplateSheet } from "./components/TemplateSheet";
 import { NotesPanel } from "./components/NotesPanel";
 import { PomodoroPanel } from "./components/PomodoroPanel";
-import { MAX_VISIBLE_TOASTS, ToastStack } from "./components/ToastStack";
+import { ToastStack } from "./components/ToastStack";
 import { PlusIcon, NotesIcon, SlidersIcon, TimerIcon } from "./components/icons";
-
-/**
- * How many lines of a grouped warning stay on the card. Past this the count takes over, because a
- * fourth line pushes the card into the header of the screen it is meant to inform.
- */
-const GROUP_VISIBLE_LINES = 3;
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   day: "numeric",
@@ -89,100 +70,18 @@ export default function App() {
   const [notes, setNotes] = useState<Note[]>(notesBoot.notes);
   const [showNotes, setShowNotes] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
-  const [pomodoro, setPomodoro] = useState<PomodoroRecord>(() => loadRecord());
   const [status, setStatus] = useState<NotificationStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const { toasts, pushToast, pushToastGroup, dismissToast, holdToast, releaseToast } = useToasts();
   const fileRef = useRef<HTMLInputElement>(null);
-
-  // One clock per toast. `remaining` is snapshotted the moment a finger lands, so the time the card
-  // spent under a held finger is never charged to the user.
-  const clocks = useRef(new Map<string, { deadline: number; remaining: number; timer: number | null }>());
-
-  const armToast = useCallback((id: string, deadline: number) => {
-    const clock = clocks.current.get(id);
-    if (!clock) return;
-    if (clock.timer !== null) window.clearTimeout(clock.timer);
-    clock.deadline = deadline;
-    clock.timer = window.setTimeout(() => {
-      clocks.current.delete(id);
-      setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, Math.max(0, deadline - Date.now()));
-  }, []);
-
-  const pushToast = useCallback(
-    (title: string, body: string) => {
-      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      const deadline = Date.now() + TOAST_LIFETIME_MS;
-      clocks.current.set(id, { deadline, remaining: TOAST_LIFETIME_MS, timer: null });
-      setToasts((prev) => [...prev.slice(-(MAX_VISIBLE_TOASTS - 1)), { id, title, body }]);
-      armToast(id, deadline);
-    },
-    [armToast],
-  );
-
-  const pushToastGroup = useCallback(
-    (title: string, lines: readonly string[]) => {
-      if (lines.length === 0) return;
-      const shown = lines.slice(0, GROUP_VISIBLE_LINES);
-      const hidden = lines.length - shown.length;
-      pushToast(title, hidden > 0 ? [...shown, `và ${hidden} nữa.`].join("\n") : shown.join("\n"));
-    },
-    [pushToast],
-  );
-
-  const dismissToast = useCallback((id: string) => {
-    const clock = clocks.current.get(id);
-    if (clock && clock.timer !== null) window.clearTimeout(clock.timer);
-    clocks.current.delete(id);
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
-  }, []);
-
-  const holdToast = useCallback((id: string) => {
-    const clock = clocks.current.get(id);
-    if (!clock) return;
-    clock.remaining = owedMs(clock.deadline, Date.now());
-    if (clock.timer !== null) window.clearTimeout(clock.timer);
-    clock.timer = null;
-  }, []);
-
-  const releaseToast = useCallback(
-    (id: string) => {
-      const clock = clocks.current.get(id);
-      if (!clock) return;
-      armToast(id, resumeDeadline(Date.now(), clock.remaining));
-    },
-    [armToast],
-  );
-
-  // Eviction, dismissal and expiry all empty the stack from different directions; this is what keeps
-  // the map from outliving a toast that left without going through `dismissToast`.
-  useEffect(() => {
-    const live = new Set(toasts.map((toast) => toast.id));
-    for (const [id, clock] of clocks.current) {
-      if (live.has(id)) continue;
-      if (clock.timer !== null) window.clearTimeout(clock.timer);
-      clocks.current.delete(id);
-    }
-  }, [toasts]);
-
-  useEffect(() => {
-    const map = clocks.current;
-    return () => {
-      for (const clock of map.values()) {
-        if (clock.timer !== null) window.clearTimeout(clock.timer);
-      }
-      map.clear();
-    };
-  }, []);
 
   const changeTheme = useCallback((preference: ThemePreference) => {
     setThemePref(preference);
     saveThemePreference(preference);
   }, []);
 
-  // Layout effect, not effect: the attribute has to be in place before the browser paints, or a
-  // light-theme user gets a frame of the dark ground.
+  // useLayoutEffect so the attribute is in place before the first paint; which frame a user would
+  // otherwise have seen is unmeasured (no screenshot, no device).
   useLayoutEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
@@ -252,38 +151,13 @@ export default function App() {
     saveNotes(notes);
   }, [notes, notesBoot.origin]);
 
-  // Pomodoro counts against the real wall clock: reopening the app two hours later still lands on the
-  // right phase and the session is still written to the stats.
-  useEffect(() => {
-    const result = rollForward(pomodoro, now.getTime());
-    if (result.record.session === pomodoro.session && !result.breakFinished) return;
-    setPomodoro(result.record);
-    if (result.committed > 0) {
-      pushToast("Xong phiên tập trung", `Đã ghi nhận ${result.committed} phiên, tới giờ nghỉ.`);
-    } else if (result.breakFinished) {
-      pushToast("Hết giờ nghỉ", "Bắt đầu phiên mới khi bạn sẵn sàng.");
-    }
-  }, [now, pomodoro, pushToast]);
+  const { pomodoro, setPreset, startFocus, pauseFocus, resumeFocus, completeFocus, stopFocus } = usePomodoro(now, pushToast);
 
-  useEffect(() => {
-    saveRecord(pomodoro);
-  }, [pomodoro]);
-
-  // Every phase change (start / resume / break) re-arms the single alert that fires at endsAt.
-  useEffect(() => {
-    const session = pomodoro.session;
-    if (!session || session.endsAt === null) {
-      void cancelFocusAlert();
-      return;
-    }
-    let ignored = false;
-    void scheduleFocusAlert(session).then((hint) => {
-      if (hint && !ignored) pushToast("Báo pomodoro", hint);
-    });
-    return () => {
-      ignored = true;
-    };
-  }, [pomodoro.session, pushToast]);
+  /** Both entry points open the panel as well as starting the session. */
+  const beginFocus = (minutes: number) => {
+    startFocus(minutes);
+    setShowPomodoro(true);
+  };
 
   const counts = useMemo(() => {
     const table = new Array<number>(7).fill(0);
@@ -409,34 +283,6 @@ export default function App() {
     const removed = notes.find((note) => note.id === id);
     commitNotes((prev) => prev.filter((note) => note.id !== id));
     if (removed) pushToast("Đã xóa ghi chú", clip(removed.text));
-  };
-
-  const startFocus = (minutes: number) => {
-    const preset = clampPreset(minutes);
-    setPomodoro((prev) => ({ ...prev, presetMinutes: preset, session: startWork(preset, Date.now()) }));
-    setShowPomodoro(true);
-  };
-
-  const pauseFocus = () =>
-    setPomodoro((prev) => (prev.session ? { ...prev, session: pauseSession(prev.session, Date.now()) } : prev));
-
-  const resumeFocus = () =>
-    setPomodoro((prev) => (prev.session ? { ...prev, session: resumeSession(prev.session, Date.now()) } : prev));
-
-  const completeFocus = () => {
-    const result = completeNow(pomodoro, Date.now());
-    setPomodoro(result.record);
-    pushToast(
-      result.early ? "Đã ghi nhận phiên" : "Không có gì để hoàn tất",
-      result.early
-        ? "Phiên tập trung được tính, tới giờ nghỉ."
-        : "Chỉ phiên tập trung đang chạy mới được ghi nhận sớm.",
-    );
-  };
-
-  const stopFocus = () => {
-    setPomodoro((prev) => abandonSession(prev));
-    pushToast("Đã dừng pomodoro", "Phiên hiện tại không được tính vào thống kê.");
   };
 
   const runWithFeedback = (action: () => Promise<string | null>) => {
@@ -578,7 +424,7 @@ export default function App() {
           items={items}
           now={now}
           focusPreset={pomodoro.presetMinutes}
-          onFocus={startFocus}
+          onFocus={beginFocus}
         />
 
         <DayTabs selected={selectedDay} today={today} counts={counts} onSelect={setSelectedDay} />
@@ -686,8 +532,8 @@ export default function App() {
           record={pomodoro}
           now={now}
           presetMinutes={pomodoro.presetMinutes}
-          onPreset={(minutes) => setPomodoro((prev) => ({ ...prev, presetMinutes: clampPreset(minutes) }))}
-          onStart={() => startFocus(pomodoro.presetMinutes)}
+          onPreset={setPreset}
+          onStart={() => beginFocus(pomodoro.presetMinutes)}
           onPause={pauseFocus}
           onResume={resumeFocus}
           onComplete={completeFocus}
