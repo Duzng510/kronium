@@ -84,7 +84,7 @@ export function ItemSheet({ initial, isNew, allItems, onClose, onSave, onDelete 
         type="button"
         aria-label="Đóng form"
         onClick={onClose}
-        className="animate-fade-in absolute inset-0 bg-black/65"
+        className="animate-fade-in absolute inset-0 bg-scrim"
       />
 
       <form

@@ -187,6 +187,13 @@ export default function App() {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
       document.documentElement.dataset.theme = resolveTheme(themePref, media.matches);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute(
+          "content",
+          getComputedStyle(document.documentElement).getPropertyValue("--color-ground").trim(),
+        );
+      }
     };
     apply();
     media.addEventListener("change", apply);

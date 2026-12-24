@@ -11,6 +11,8 @@
   --color-accent-ink: #04202e;
   --color-danger: #ff6f6f;
   --color-success: #4ade80;
+  /* Modal scrim: one token so a sheet overlay cannot drift away from the palette. */
+  --color-scrim: rgb(0 0 0 / 0.65);
 
   /* Schedule item palette — keep in sync with ITEM_COLORS in src/theme.ts. */
   --color-c0: #56c8ff;
