@@ -1,5 +1,5 @@
-import type { Note } from "./types";
-import { coerceNote } from "./store";
+import type { LoadOrigin, Note } from "./types";
+import { coerceNote, quarantine, readStoredArray } from "./store";
 
 /** Own key, like `kronium:v1:pomodoro` — an older build never reads it, so nothing migrates. */
 export const NOTES_KEY = "kronium:v1:notes";
@@ -28,28 +28,46 @@ export function togglePin(note: Note): Note {
   return { ...note, pinned: !note.pinned };
 }
 
-function parseStored(raw: string | null): Note[] {
-  if (raw === null) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const notes: Note[] = [];
-    for (const [index, entry] of parsed.entries()) {
-      const result = coerceNote(entry, index);
-      if ("note" in result) notes.push(result.note);
-    }
-    return sortNotes(notes);
-  } catch {
-    return [];
-  }
+export interface NotesRead {
+  notes: Note[];
+  /** `corrupt` halts the auto-save effect until the user restores or edits on purpose. */
+  origin: LoadOrigin;
+  detail: string | null;
 }
 
-export function loadNotes(): Note[] {
+/**
+ * A damaged key reads as `corrupt`, never as "the user has no notes": the notes effect writes on every
+ * change, so an empty list standing in for unreadable bytes would erase them.
+ */
+export function loadNotes(): NotesRead {
+  let raw: string | null = null;
   try {
-    return parseStored(localStorage.getItem(NOTES_KEY));
+    raw = localStorage.getItem(NOTES_KEY);
   } catch {
-    return [];
+    return { notes: [], origin: "current", detail: null };
   }
+  if (raw === null) return { notes: [], origin: "current", detail: null };
+
+  const read = readStoredArray(raw);
+  if (read.detail !== null) {
+    return { notes: [], origin: "corrupt", detail: quarantine(NOTES_KEY, raw, read.detail) };
+  }
+
+  const notes: Note[] = [];
+  const rejected: string[] = [];
+  for (const [index, entry] of read.entries.entries()) {
+    const result = coerceNote(entry, index);
+    if ("note" in result) notes.push(result.note);
+    else rejected.push(result.error);
+  }
+  const reason =
+    rejected.length === 0 ? null : `${rejected.length} ghi chú không đọc được: ${rejected.slice(0, 2).join(" ")}`;
+
+  return {
+    notes: sortNotes(notes),
+    origin: reason === null ? "current" : "corrupt",
+    detail: reason === null ? null : quarantine(NOTES_KEY, raw, reason),
+  };
 }
 
 export function saveNotes(notes: readonly Note[]): void {

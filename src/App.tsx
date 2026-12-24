@@ -9,6 +9,7 @@ import {
   LEGACY_STORAGE_KEY,
   STORAGE_KEY,
   appendItems,
+  autoSaveAllowed,
   createBlankItem,
   loadItems,
   nextSlotNumber,
@@ -75,7 +76,7 @@ function greetingFor(hour: number): string {
 }
 
 export default function App() {
-  const [boot] = useState(() => loadItems());
+  const [boot, setBoot] = useState(() => loadItems());
   const [items, setItems] = useState<ScheduleItem[]>(boot.items);
   const [now, setNow] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState(() => new Date().getDay());
@@ -84,7 +85,8 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showPomodoro, setShowPomodoro] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
-  const [notes, setNotes] = useState<Note[]>(() => loadNotes());
+  const [notesBoot, setNotesBoot] = useState(() => loadNotes());
+  const [notes, setNotes] = useState<Note[]>(notesBoot.notes);
   const [showNotes, setShowNotes] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
   const [pomodoro, setPomodoro] = useState<PomodoroRecord>(() => loadRecord());
@@ -212,10 +214,21 @@ export default function App() {
         `Đọc từ ${LEGACY_STORAGE_KEY}, ghi lại tại ${STORAGE_KEY}. Key cũ vẫn còn, khoá báo thức giữ nguyên.`,
       );
     }
-  }, [boot.origin, pushToast]);
+    if (boot.origin === "corrupt" && boot.detail !== null) {
+      pushToast("Lịch không đọc được — đã ngừng tự lưu", boot.detail);
+    }
+  }, [boot.origin, boot.detail, pushToast]);
+
+  useEffect(() => {
+    if (notesBoot.origin === "corrupt" && notesBoot.detail !== null) {
+      pushToast("Ghi chú không đọc được — đã ngừng tự lưu", notesBoot.detail);
+    }
+  }, [notesBoot.origin, notesBoot.detail, pushToast]);
 
   // Persist and re-arm the alerts whenever the schedule changes (add / edit / delete / toggle / import).
+  // A `corrupt` read stops here: writing the list that came out of a failed parse would delete the schedule.
   useEffect(() => {
+    if (!autoSaveAllowed(boot.origin)) return;
     saveItems(items);
     let ignored = false;
     void syncNotifications(items).then((hint) => {
@@ -224,12 +237,13 @@ export default function App() {
     return () => {
       ignored = true;
     };
-  }, [items, pushToast]);
+  }, [items, boot.origin, pushToast]);
 
   // Notes live on their own key: editing the schedule never rewrites them, and vice versa.
   useEffect(() => {
+    if (!autoSaveAllowed(notesBoot.origin)) return;
     saveNotes(notes);
-  }, [notes]);
+  }, [notes, notesBoot.origin]);
 
   // Pomodoro counts against the real wall clock: reopening the app two hours later still lands on the
   // right phase and the session is still written to the stats.
@@ -305,8 +319,20 @@ export default function App() {
     [dayItemsOnCalendar, groupFilter],
   );
 
+  // The two ways a halted auto-save starts again: the person acts on a row, or restores a file. The damaged
+  // bytes already live in the archive key by then, so what gets written from here on is the user's intent.
+  const commitItems = (next: ScheduleItem[] | ((prev: ScheduleItem[]) => ScheduleItem[])) => {
+    setBoot((prev) => (prev.origin === "corrupt" ? { ...prev, origin: "current" } : prev));
+    setItems(next);
+  };
+
+  const commitNotes = (next: Note[] | ((prev: Note[]) => Note[])) => {
+    setNotesBoot((prev) => (prev.origin === "corrupt" ? { ...prev, origin: "current" } : prev));
+    setNotes(next);
+  };
+
   const saveItem = (item: ScheduleItem) => {
-    setItems((prev) =>
+    commitItems((prev) =>
       prev.some((entry) => entry.id === item.id)
         ? prev.map((entry) => (entry.id === item.id ? item : entry))
         : [...prev, item],
@@ -317,13 +343,13 @@ export default function App() {
 
   const deleteItem = (id: string) => {
     const removed = items.find((entry) => entry.id === id);
-    setItems((prev) => prev.filter((entry) => entry.id !== id));
+    commitItems((prev) => prev.filter((entry) => entry.id !== id));
     setSheet(null);
     if (removed) pushToast("Đã xóa", `"${removed.title}" khỏi lịch.`);
   };
 
   const toggleItem = (id: string) => {
-    setItems((prev) =>
+    commitItems((prev) =>
       prev.map((entry) => (entry.id === id ? { ...entry, enabled: !entry.enabled } : entry)),
     );
   };
@@ -333,7 +359,7 @@ export default function App() {
   const applyTemplate = (id: TemplateId) => {
     const template = templateById(id);
     const result = appendItems(items, template.items);
-    setItems(result.items);
+    commitItems(result.items);
     setGroupFilter(null);
     setShowTemplates(false);
     pushToastGroup("Bỏ qua mục mẫu", result.skipped);
@@ -353,7 +379,7 @@ export default function App() {
       pushToast("Chưa lưu", "Ghi chú trống nên không được thêm.");
       return;
     }
-    setNotes((prev) => sortNotes([...prev, created]));
+    commitNotes((prev) => sortNotes([...prev, created]));
     pushToast("Đã thêm ghi chú", clip(created.text));
   };
 
@@ -364,17 +390,17 @@ export default function App() {
       pushToast("Chưa lưu", "Ghi chú trống nên không được lưu.");
       return;
     }
-    setNotes((prev) => sortNotes(prev.map((note) => (note.id === id ? next : note))));
+    commitNotes((prev) => sortNotes(prev.map((note) => (note.id === id ? next : note))));
     pushToast("Đã lưu ghi chú", "Danh sách sắp xếp lại theo thời gian sửa.");
   };
 
   const pinNote = (id: string) => {
-    setNotes((prev) => sortNotes(prev.map((note) => (note.id === id ? togglePin(note) : note))));
+    commitNotes((prev) => sortNotes(prev.map((note) => (note.id === id ? togglePin(note) : note))));
   };
 
   const dropNote = (id: string) => {
     const removed = notes.find((note) => note.id === id);
-    setNotes((prev) => prev.filter((note) => note.id !== id));
+    commitNotes((prev) => prev.filter((note) => note.id !== id));
     if (removed) pushToast("Đã xóa ghi chú", clip(removed.text));
   };
 
@@ -462,10 +488,10 @@ export default function App() {
       pushToast("Import thất bại", result.error);
       return;
     }
-    setItems(result.items);
+    commitItems(result.items);
     setGroupFilter(null);
     // `null` is "this file says nothing about notes" (a v1/v2 file) — the stored notes must survive it.
-    if (result.notes !== null) setNotes(sortNotes(result.notes));
+    if (result.notes !== null) commitNotes(sortNotes(result.notes));
     pushToastGroup("Đã sửa khi import", result.warnings);
     pushToast(
       "Đã import",

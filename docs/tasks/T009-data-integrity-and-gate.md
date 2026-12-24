@@ -47,7 +47,7 @@ single gate, so none of this was checkable before it was fixed.
 - [x] **1.** Verification foundation: `vitest` devDependency, `src/testLocalStorage.ts`, the first tests,
   `tools/verify.sh` as the single report-only gate, and the gap lines in `AGENTS.md` §4/§6 and README §The gate
   updated to match. Files: `package.json`, `package-lock.json`, `vite.config.ts`, `tools/verify.sh`, `src/*.test.ts`.
-- [ ] **2.** `src/store.ts:150-163,254-255`, `src/notes.ts:42-44`, `src/App.tsx:218-231`: tell *empty* apart
+- [x] **2.** `src/store.ts:150-163,254-255`, `src/notes.ts:42-44`, `src/App.tsx:218-231`: tell *empty* apart
   from *corrupt*. On corrupt: keep the original bytes in a `:corrupt:<ts>` backup key, do not auto-save, do not
   sweep alarms, toast the user, and leave import as the way back.
 - [ ] **3.** `src/store.ts:211-213`: clamp `epochMs` to `Date`'s representable range and reject non-finite, so
@@ -151,7 +151,90 @@ Law 3, read by hand: the `PASS vitest run` line prints the reporter's own summar
 which is why `plain()` strips the ANSI codes before grepping — the first version of the script reported an empty
 detail for a run that did pass, and a check that cannot print what it saw is not evidence.
 
+**Law 6 — the gate on a fresh clone.** `git clone` of this repo into a scratch directory outside the tree, then
+the gate run twice: once with no `node_modules` (the precondition probe must refuse) and once after `npm ci`.
+
+```text
+FAIL dev dependencies installed
+       node_modules is incomplete — run npm ci
+...
+SUMMARY: 9 checks, 0 failure(s)
+  PASS node on PATH            PASS tsc --noEmit
+  PASS npm on PATH             PASS vitest run
+  PASS lockfile committed      PASS vite build
+  PASS working tree is repo    PASS gate wrote nothing
+gate-exit=0
+```
+
+Rough edge recorded rather than hidden: with the dependencies missing, the type-check line prints
+`FAIL tsc --noEmit / 0 error line(s), exit 1` — `npx --no-install` fails for want of the binary, so the count is
+zero while the exit code is not. The verdict is still red and the precondition line above it says why.
+
 ### Step 2
+
+`- [x] done in commit` **`fix(store): stop a corrupt key from being saved over as empty`** — files:
+`src/store.ts`, `src/notes.ts`, `src/types.ts`, `src/App.tsx`, `src/store.test.ts`, `src/notes.test.ts`,
+`README.md` §Data.
+
+**RED first (law 4).** A throwaway test against the branch's own code, written before any fix, replayed the
+mount effect's two lines (`loadItems()` then `saveItems(report.items)`):
+
+```text
+RED-PROBE origin=current items=0 key-now=[]
+AssertionError: expected '[]' to be '[{"id":"row-1","slotNum' // Object.is equality
+Test Files 1 failed (1)   Tests 1 failed (1)
+```
+
+The destroyed key is the bug, stated by the code and not by the report. Then the committed fixtures ran red
+against the unfixed module: `Test Files 1 failed (1)   Tests 10 failed | 1 passed (11)`.
+
+**The shape of the fix.** `LoadOrigin` gained `corrupt`, so "nothing was stored" and "what was stored cannot be
+read" are different answers at the type level. `readStoredArray` returns `{ entries, detail }`; `decodeItems` /
+`loadNotes` add a `detail` line per row that refuses the schema, because a silently dropped row is a row the next
+auto-save deletes; `archiveCorrupt` copies the exact bytes to `<key>:corrupt:<timestamp>` and returns an existing
+archive when the bytes are already parked, so reloads do not stack copies; `autoSaveAllowed(origin)` is the guard
+both effects obey, and it also stops the alarm sweep, which would otherwise cancel alerts for items the screen
+cannot see. A deliberate act (import, add, edit, delete, toggle) flips the origin back to `current` — the bytes
+are safe in the archive by then, so writing what the user now sees is their intent, not an accident.
+
+**GREEN.**
+
+```text
+✓ src/testLocalStorage.test.ts (3 tests)
+✓ src/notes.test.ts (3 tests)
+✓ src/time.test.ts (17 tests)
+✓ src/store.test.ts (11 tests)
+Test Files  4 passed (4)
+     Tests  34 passed (34)
+```
+
+`src/store.test.ts:143` pins the guard *and* the bug: with the guard the schedule key keeps its damaged bytes;
+calling `saveItems` the way `main` does turns that key into `"[]"`.
+
+**The effect half, in a real browser** (`npm run dev`, Chromium through the in-app browser — jsdom was declined
+in step 1, so React is verified where it actually runs). `kronium:v2:items` and `kronium:v1:notes` set to
+truncated JSON, then a fresh navigation:
+
+```text
+itemsToast: true   "Lịch không đọc được — đã ngừng tự lưu"
+                    JSON không parse được (Unterminated string in JSON at position 23 (line 1 column 24)).
+                    Bản gốc vẫn ở kronium:v2:items và được sao lưu tại kronium:v2:items:corrupt:1798071961022.
+notesToast: true   "Ghi chú không đọc được — đã ngừng tự lưu" (same shape, position 15)
+kronium:v2:items                 = [{"id":"row-1","slotNum      ← unchanged after mount
+kronium:v1:notes                 = [{"text":"Ôn từ             ← unchanged after mount
+archive bytes                    = the same two strings, byte for byte
+day list                         = "LỊCH T5 · 0 MỤC", app still interactive
+```
+
+Then the un-halt: one item added through the sheet → `kronium:v2:items` holds valid JSON, both archive keys still
+hold the original bytes. Reload → the item is still there, no corruption toast, still exactly two archive keys
+(no duplicate copies).
+
+**Limits of this evidence.** The screenshot could not be captured: the in-app browser surface reports
+`viewport=0x0, visible=false`, so `take_screenshot` and pointer `click` are unavailable here; the interaction was
+driven through DOM events instead, which is the same code path but not a finger on glass. `tools/verify.sh` covers
+this step in the node environment only. Nothing here was measured on a device — `localStorage` in the Capacitor
+WebView is the same Web Storage API but a different process lifetime, which is B1/B2 in the blind-point table.
 
 ### Step 3
 
@@ -182,6 +265,10 @@ None of these were observed. Each row is the command to run and the screen to re
 
 Candidates for the next rows, found while working:
 
+- `kronium:v1:pomodoro` carries the step-2 defect exactly: `parseRecord` (src/pomodoro.ts:209-235) answers an
+  unparseable value with `emptyRecord()`, and the effect at src/App.tsx:262 (`saveRecord`) writes on mount, so a
+  damaged stats key is rewritten empty. The machinery from step 2 covers it in a few lines, but a session record is
+  an object, not an array, so `readStoredArray` does not apply unchanged — it needs its own read, not a bolt-on.
 - Arm the break-end alert (or drop the two-phase background claim) — needs B1/B2 conditions to verify.
 - T008: diff-based `syncNotifications`; step 7's acceptance criterion is now written into its registry line.
 - Split the remaining `App.tsx` bodies (`useSchedule`, `useNotes`, `useImportExport`) once a component test

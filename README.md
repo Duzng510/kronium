@@ -71,6 +71,13 @@ The first time the app opens on a new build, data is read from `kronium:v1:items
 `colorId = 0` / `group = ""` and written to the v2 key; **the v1 key is left untouched**, so
 `slotNumber` — and the whole alert schedule — stays the same.
 
+When a key holds bytes the app cannot read — truncated JSON, a value that is not an array, a row that will not
+fit the schema — the read is reported **corrupt**, not empty: whatever survived is shown, nothing is written
+back, and the original bytes are copied to `kronium:v2:items:corrupt:<timestamp>` (notes:
+`kronium:v1:notes:corrupt:<timestamp>`) so they stay recoverable. Auto-save resumes the moment you act on
+purpose — an import, or any add / edit / delete / toggle — and the toast names the archive key. A key that was
+never written stays an empty schedule, which is still legal.
+
 Export/Import JSON carries `version: 3` and holds **both** arrays — `items` and `notes` — in one file. Opening
 a `version: 1` or `version: 2` file still works: a file with no `notes` field leaves the notes on the device
 untouched, while `"notes": []` is read as an explicit clear. A missing or duplicated `slotNumber` is
