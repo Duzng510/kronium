@@ -63,9 +63,10 @@ Download `app-debug.apk` from the run's **Artifacts** section and install it dir
 ## Data
 
 Key `kronium:v2:items`. Each item holds `id`, `slotNumber` (unique, generates the notification ID
-`1000 + slotNumber * 10 + weekday`), `title`, `daysOfWeek` (0 = Sunday … 6 = Saturday), `startTime`,
-`endTime`, `remindBeforeMinutes` (0–1439), `note`, `enabled`, `colorId` (0–7, an index into the fixed
-palette), `group` (free-form label, at most 24 characters, empty = unclassified).
+`1000 + slotNumber * 10 + weekday`), `title` (at most 120 characters), `daysOfWeek` (0 = Sunday … 6 = Saturday),
+`startTime`, `endTime`, `remindBeforeMinutes` (0–1439), `note` (at most 500 characters), `enabled`, `colorId` (0–7,
+an index into the fixed palette), `group` (free-form label, at most 24 characters, empty = unclassified). Those
+three limits are declared once, in `src/store.ts`, and the edit sheet reads them from there for its inputs.
 
 The first time the app opens on a new build, data is read from `kronium:v1:items`, filled with
 `colorId = 0` / `group = ""` and written to the v2 key; **the v1 key is left untouched**, so

@@ -9,7 +9,7 @@ export const EXPORT_APP = "kronium";
 /** v2 added `colorId`/`group`; v3 added the `notes` array to the same file. */
 export const EXPORT_VERSION = 3;
 
-const MAX_TITLE = 120;
+export const MAX_TITLE = 120;
 export const MAX_NOTE = 500;
 export const MAX_GROUP = 24;
 

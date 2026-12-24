@@ -9,6 +9,7 @@ import {
   isValidTime,
   reminderLabel,
 } from "../time";
+import { MAX_GROUP, MAX_NOTE, MAX_TITLE } from "../store";
 import { colorFor, existingGroups, ITEM_COLORS } from "../theme";
 import { CloseIcon, TrashIcon } from "./icons";
 
@@ -72,7 +73,7 @@ export function ItemSheet({ initial, isNew, allItems, onClose, onSave, onDelete 
       ...draft,
       title: draft.title.trim(),
       note: draft.note.trim(),
-      group: draft.group.trim().slice(0, 24),
+      group: draft.group.trim().slice(0, MAX_GROUP),
       daysOfWeek: [...draft.daysOfWeek].sort((a, b) => a - b),
     });
   };
@@ -115,7 +116,7 @@ export function ItemSheet({ initial, isNew, allItems, onClose, onSave, onDelete 
               value={draft.title}
               onChange={(event) => patch({ title: event.target.value })}
               placeholder="Ví dụ: Học Tiếng Anh"
-              maxLength={120}
+              maxLength={MAX_TITLE}
             />
           </Field>
 
@@ -150,7 +151,7 @@ export function ItemSheet({ initial, isNew, allItems, onClose, onSave, onDelete 
               value={draft.group}
               onChange={(event) => patch({ group: event.target.value })}
               placeholder="Ví dụ: Môn chính, Học thêm, Thể dục"
-              maxLength={24}
+              maxLength={MAX_GROUP}
             />
             <datalist id="kronium-group-suggestions">
               {groups.map((group) => (
@@ -251,7 +252,7 @@ export function ItemSheet({ initial, isNew, allItems, onClose, onSave, onDelete 
               value={draft.note}
               onChange={(event) => patch({ note: event.target.value })}
               placeholder="Ví dụ: Ôn từ vựng IELTS"
-              maxLength={500}
+              maxLength={MAX_NOTE}
             />
           </Field>
 
