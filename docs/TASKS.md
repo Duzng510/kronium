@@ -12,7 +12,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T005 | Add a side notes panel, exported with the schedule in one v3 JSON file | REVIEW | `feat/t005-notes` | [T005](tasks/T005-notes.md) | T004 (git only) |
 | T006 | Swipe to dismiss in-app toasts; group repeated warnings into one card | REVIEW | `fix/t006-toast-swipe-dismiss` | [T006](tasks/T006-toast-swipe-dismiss.md) | — |
 | T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
-| T008 | Sync notifications by diff instead of cancelling and rescheduling every entry | TODO | — | — | T007 (git only) |
+| T008 | Sync notifications by diff instead of cancelling and rescheduling every entry; the diff path must keep newest-write-wins, i.e. a sync overtaken while it waits never writes (src/syncGuard.ts, T009 step 7) | TODO | — | — | T007 (git only) |
 | T009 | Stop data loss on corrupt storage, close the import/export and pomodoro defects, build the first gate | DOING | `fix/t009-data-integrity-and-gate` | [T009](tasks/T009-data-integrity-and-gate.md) | T008 (shares the finding, not the code) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,

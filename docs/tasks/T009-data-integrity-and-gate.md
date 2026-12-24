@@ -62,9 +62,10 @@ single gate, so none of this was checkable before it was fixed.
 - [x] **6.** `src/components/PomodoroPanel.tsx:156-173` (now 166-176), `src/App.tsx:419-422`: "Hoàn tất sớm" only exists
   during `phase === "work"`, and the toast reports what `completeNow` actually did instead of always claiming a
   session was credited.
-- [ ] **7.** `src/App.tsx:230-240` + `src/notifications.ts:150-170`: two overlapping syncs can leave an alarm
+- [x] **7.** `src/App.tsx:230-240` + `src/notifications.ts:150-170`: two overlapping syncs can leave an alarm
   for an entry the user switched off. Cheapest fix only — a generation token that blocks a superseded
   `schedule()` — and the finding is appended to T008's existing registry line as an acceptance criterion.
+  Done as `src/syncGuard.ts`: the token alone would abandon a half-run sweep, so the requests are also queued.
 - [ ] **8.** `README.md:155-156`: the background-alert claim is corrected to the one-notification reality.
 - [ ] **9.** UI and docs sweep, one commit each: (a) `Thứ {dayLabel}` renders "Thứ T2"/"Thứ CN"
   (`src/components/NowCard.tsx:131`, `src/time.ts:168`);
@@ -411,6 +412,50 @@ expired, so no false claim is made either way.
 
 ### Step 7
 
+`- [x] done in commit` **`fix(notifications): let only the newest sync touch the alarm space`** — files:
+`src/syncGuard.ts` (new), `src/syncGuard.test.ts` (new), `src/notifications.ts`, `docs/TASKS.md`.
+
+**The race, read off the code.** Every schedule change calls `syncNotifications`, and one call is a
+read-modify-write over the whole alarm space: `ensureChannel` → `getPending` → `cancel` → `schedule`
+(src/notifications.ts:150-169), four awaits with nothing between them. Two calls that overlap — a save effect
+(App.tsx:234) plus the manual **Đồng bộ lại báo thức** (App.tsx:446), or two saves in a row — interleave, and the
+one that *started* first can finish last, so its older item list becomes the last writer: rows the user deleted get
+re-armed and the rows that replaced them are cancelled by that same sweep.
+
+**RED.** `src/syncGuard.test.ts` first, against a missing module:
+
+```text
+Error: Failed to load url ./syncGuard (resolved id: ./syncGuard) in src/syncGuard.test.ts
+Test Files  1 failed (1)
+```
+
+The suite also carries the control that keeps the green honest: run two of the same deferred jobs with no queue
+between them and `state.peak` is **2** — the harness can see an overlap, so "peak is 1" is a result and not an
+artifact of a test that cannot fail.
+
+**The fix.** `createSyncGuard` (src/syncGuard.ts:9) numbers each request and chains it on the previous one, so a
+run never begins while another holds the state, and a request that was overtaken while it waits returns `null`
+instead of replaying work the newer request already covers. `syncNotifications` is now that guard applied to the
+unchanged body, renamed `rewriteAlerts` (src/notifications.ts:177); both call sites keep the same
+`Promise<string | null>` signature and the same "hint or null" contract, so App.tsx is untouched.
+
+Serialising is what makes the token safe to obey. A token checked between `cancel` and `schedule` would have to
+abandon a sweep it had already half-executed — that is no alarms at all — so the guard stops the overlap before it
+starts rather than mid-write. Diffing (what T008 is for) is deliberately not reimplemented here; this only fixes
+which sync is allowed to write.
+
+**Tests.** 5 in `src/syncGuard.test.ts`: the unguarded control, no overlap (`peak === 1`), an overtaken request
+never runs (`calls === 2` for three requests), the newest always runs, and a failing run does not strand the queue
+behind it. `Tests 57 passed (57)`, `tsc --noEmit` clean, `tools/verify.sh` `9 checks, 0 failure(s)`.
+
+**Registry.** `docs/TASKS.md:15` — T008's row now carries the acceptance clause this step depends on: the diff path
+must keep newest-write-wins. T008 stays `TODO` and its status is untouched; only its description grew.
+
+**Limit.** Nothing here is observable in the browser: `rewriteAlerts` returns at `if (!isNative)`
+(src/notifications.ts:151), so on the dev server the guard only ever wraps a no-op. The alarm space itself is
+Android-side and unmeasured — B3 in the table below still has to be run on a phone, and step 7 adds one more thing
+to read there: after two quick edits, the pending count must match the *newest* list, not the first one.
+
 ### Step 8
 
 ### Step 9
@@ -423,7 +468,7 @@ None of these were observed. Each row is the command to run and the screen to re
 | --- | --- | --- | --- |
 | B1 | Capacitor 9 hardware Back while a sheet is open. The repo has no `@capacitor/app` and no `backButton` listener; the sheets are `div fixed inset-0` with no `role="dialog"`, and only `NotesPanel`/`PomodoroPanel` cover the screen, so Back is not proven to close anything. | Build the APK from this branch's CI run, install, open *Sửa mục lịch*, press Back. | Whether the sheet closed, the app minimised, or the form was discarded silently. |
 | B2 | Doze / exact-alarm delivery at `at`. | Set one item to remind 1 minute out, lock the screen, wait past it with App info → Pin → Unrestricted **off**, then repeat with it **on**. | Wall-clock time the shade entry appeared vs the planned minute. |
-| B3 | `LocalNotifications.schedule` with a duplicate id (reachable after step 5 only for ids < 1000; the schedule sweep is unchanged). | Apply both templates twice, then `Đồng bộ lại báo thức` and check pending count. | Whether pending entries equal the deduped id count. |
+| B3 | `LocalNotifications.schedule` with a duplicate id (reachable after step 5 only for ids < 1000; the schedule sweep is unchanged). Step 7 also needs the overlap checked here: two edits in quick succession must leave the alarms matching the **second** list. | Apply both templates twice, then `Đồng bộ lại báo thức` and check pending count; then toggle two items back to back and re-count. | Whether pending entries equal the deduped id count, and whether they match the newest list rather than the first. |
 | B4 | The `RangeError` in step 3 was reproduced in Node and in a desktop browser from the real import path; it is **not** yet observed on the Android WebView. | Import `{"app":"kronium","version":3,"items":[],"notes":[{"id":"a","text":"x","createdAt":1000,"updatedAt":1e20}]}` on the phone, open **Ghi chú**. | Whether the panel renders before this fix (the web result was a blank screen). |
 
 ## Not in this task
