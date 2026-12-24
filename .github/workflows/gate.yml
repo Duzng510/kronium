@@ -1,0 +1,38 @@
+name: Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: tools/verify.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          # package.json engines floor is 22.12 (vitest); build-apk.yml runs 24 for the same tree.
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        # No --omit=dev: tsc, vitest and vite are what the gate runs.
+        run: npm ci
+
+      - name: Run the gate
+        run: bash tools/verify.sh
