@@ -8,6 +8,7 @@ import {
   loadItems,
   parseImport,
   saveItems,
+  serializeState,
 } from "./store";
 import { installStorage, uninstallStorage } from "./testLocalStorage";
 import type { ScheduleItem } from "./types";
@@ -210,5 +211,51 @@ describe("note timestamps against the range a Date can hold", () => {
     const [note] = parsed.notes ?? [];
     expect(note.updatedAt).toBe(MAX_EPOCH_MS);
     expect(() => new Intl.DateTimeFormat("vi-VN").format(new Date(note.updatedAt))).not.toThrow();
+  });
+});
+
+// Emptying the schedule is legal (README §Data: "delete every entry and the app will not re-seed itself"), so a
+// backup of that state has to be restorable — otherwise the only way back from a wipe is to keep the wipe.
+describe("parseImport of a schedule with no items", () => {
+  afterEach(() => uninstallStorage());
+
+  const NOTE = { id: "n1", text: "Để dành", createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000, pinned: true };
+
+  it("round-trips a backup that legitimately holds no items", () => {
+    const parsed = parseImport(serializeState([], [NOTE]));
+
+    expect(parsed.error).toBeNull();
+    expect(parsed.items).toEqual([]);
+    expect(parsed.notes).toEqual([NOTE]);
+  });
+
+  it("reads the notes of a bare `items: []` file instead of stopping at the error", () => {
+    const parsed = parseImport(
+      JSON.stringify({ app: "kronium", version: 3, items: [], notes: [{ ...NOTE, pinned: false }] }),
+    );
+
+    expect(parsed.error).toBeNull();
+    expect(parsed.notes?.map((note) => note.text)).toEqual([NOTE.text]);
+  });
+
+  it("accepts a bare empty array, the v1 shape", () => {
+    const parsed = parseImport("[]");
+
+    expect(parsed.error).toBeNull();
+    expect(parsed.items).toEqual([]);
+    expect(parsed.notes).toBeNull();
+  });
+
+  it("still refuses a file whose every row is junk: that is a wipe pretending to be a backup", () => {
+    const parsed = parseImport(JSON.stringify({ app: "kronium", version: 3, items: [{ note: "không tiêu đề" }] }));
+
+    expect(parsed.error).toContain("Không có mục lịch hợp lệ nào");
+    expect(parsed.notes).toBeNull();
+  });
+
+  it("still refuses a file with no items array at all", () => {
+    const parsed = parseImport(JSON.stringify({ app: "kronium", version: 3, notes: [] }));
+
+    expect(parsed.error).toContain("thiếu mảng");
   });
 });

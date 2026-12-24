@@ -80,7 +80,9 @@ never written stays an empty schedule, which is still legal.
 
 Export/Import JSON carries `version: 3` and holds **both** arrays — `items` and `notes` — in one file. Opening
 a `version: 1` or `version: 2` file still works: a file with no `notes` field leaves the notes on the device
-untouched, while `"notes": []` is read as an explicit clear. A missing or duplicated `slotNumber` is
+untouched, while `"notes": []` is read as an explicit clear. A file with `"items": []` is a backup of an emptied
+schedule and restores to exactly that; a file whose rows are all invalid is refused instead, because importing it
+would be a wipe. A missing or duplicated `slotNumber` is
 re-assigned. The three sample items load only when neither key has ever
 existed; delete every entry and the app will not re-seed itself.
 

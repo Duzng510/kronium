@@ -53,7 +53,7 @@ single gate, so none of this was checkable before it was fixed.
 - [x] **3.** `src/store.ts:287-290` (was 211-213): clamp `epochMs` to `Date`'s representable range and reject
   non-finite, so an imported `updatedAt: 1e20` cannot reach `Intl.DateTimeFormat.prototype.format` (measured: it
   throws `RangeError: Invalid time value`).
-- [ ] **4.** `src/store.ts:427-429` (was 343-345): a schema-correct backup with `items: []` is legal (README already says
+- [x] **4.** `src/store.ts:427-429` (was 343-345): a schema-correct backup with `items: []` is legal (README already says
   emptying the list is legal); report an error only when the field is missing, is not an array, or every entry
   was rejected. `notes` must still be read.
 - [ ] **5.** `src/store.ts:83,308`: deduplicate `id` on load and on import — `coerceItem` keeps whatever id the
@@ -279,6 +279,41 @@ change once both halves are inside the range. Four tests cover it, including one
 crash.
 
 ### Step 4
+
+`- [x] done in commit` **`fix(store): let a backup with no items restore`** — files: `src/store.ts`,
+`src/store.test.ts`, `README.md` §Data.
+
+**RED.** Three fixtures written first, all red against the branch:
+
+```text
+× round-trips a backup that legitimately holds no items
+× reads the notes of a bare `items: []` file instead of stopping at the error
+× accepts a bare empty array, the v1 shape
+AssertionError: expected 'Không có mục lịch hợp lệ nào trong fi…' to be null
+Tests 3 failed | 17 passed (20)
+```
+
+**The line that was drawn.** `if (items.length === 0)` collapsed two different facts: the file carried no rows,
+and the file carried rows that all failed `coerceItem`. The guard is now `rawItems.length > 0 && items.length === 0`,
+so the first restores and the second still errors — an import of all-junk rows would otherwise be a silent wipe,
+which is the opposite of what this step is for. `notes` are read on the empty path too, and the step-2 halt is
+cleared by the import like any other deliberate act.
+
+**GREEN.** `Tests 20 passed (20)` in `src/store.test.ts`, `Tests 43 passed (43)` across the suite (`tools/verify.sh`
+exit 0, `9 checks, 0 failure(s)`), `tsc --noEmit` clean.
+
+**Browser.** One item on the device, then a real `change` event on the hidden file input carrying
+`{ app, version: 3, items: [], notes: [one note] }`:
+
+```text
+toast:     "Đã import ⏎ 0 mục lịch · 1 ghi chú."
+rejected:  false        (no "Import thất bại" toast — src/App.tsx:488 is the branch that would have fired)
+kronium:v2:items = []
+kronium:v1:notes = [{"id":"z","text":"Ghi chú sống sót",…}]
+```
+
+The emptied state survives a reload: the v2 key is present, so `loadItems` answers `current` with `[]` and never
+re-seeds — the behaviour README §Data already promised.
 
 ### Step 5
 

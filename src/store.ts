@@ -424,7 +424,9 @@ export function parseImport(input: string): ImportResult {
     items.push(result.item);
   }
 
-  if (items.length === 0) {
+  // An empty `items` array is a backup of an emptied schedule, which is a state the app itself can produce.
+  // Rows that were present and all failed to coerce are a different thing: restoring that would be a wipe.
+  if (rawItems.length > 0 && items.length === 0) {
     const detail = warnings[0] ? ` ${warnings[0]}` : "";
     return { items: [], notes: null, warnings, error: `Không có mục lịch hợp lệ nào trong file.${detail}` };
   }
