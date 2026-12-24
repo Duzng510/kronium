@@ -59,7 +59,7 @@ single gate, so none of this was checkable before it was fixed.
 - [x] **5.** `src/store.ts:83,308`: deduplicate `id` on load and on import — `coerceItem` keeps whatever id the
   file carried and `normalizeSlots` only repairs `slotNumber`, so two rows with one id survive together and
   `App.tsx:336`, `ItemRow` `key` and toggle/delete all hit both rows.
-- [ ] **6.** `src/components/PomodoroPanel.tsx:156-173`, `src/App.tsx:419-422`: "Hoàn tất sớm" only exists
+- [x] **6.** `src/components/PomodoroPanel.tsx:156-173` (now 166-176), `src/App.tsx:419-422`: "Hoàn tất sớm" only exists
   during `phase === "work"`, and the toast reports what `completeNow` actually did instead of always claiming a
   session was credited.
 - [ ] **7.** `src/App.tsx:230-240` + `src/notifications.ts:150-170`: two overlapping syncs can leave an alarm
@@ -368,6 +368,46 @@ both render, and **Ghim** on the first leaves the second `pinned: false` — the
 panel rendered, not what a person saw on a screen.
 
 ### Step 6
+
+`- [x] done in commit` **`fix(pomodoro): only offer the early finish while a session runs`** — files:
+`src/components/PomodoroPanel.tsx`, `src/App.tsx`, `src/pomodoro.test.ts` (new).
+
+**RED, measured in the running app before the fix.** The panel rendered the button for any live session
+(`session && !paused`), so a break carried it too, and clicking it:
+
+```text
+kronium:v1:pomodoro before === after        (byte-identical, cycle 1, days {sessions:1, minutes:0})
+toast:  "Đã ghi nhận phiên — Phiên tập trung được tính, tới giờ nghỉ."
+```
+
+`completeNow` already answered `early: false` for a break (src/pomodoro.ts:148) and only rolled the record
+forward; the caller discarded that answer with `completeNow(prev, Date.now()).record` and announced a credit that
+never happened. That is the whole defect: a lie about the statistics the user is watching.
+
+**The fix.** The button now needs a running work session (src/components/PomodoroPanel.tsx:166), and
+`completeFocus` (src/App.tsx:419) reads the result once and words the toast from `result.early`. During a break the
+row keeps only **Tạm dừng**; nothing was lost, because the control that disappeared did nothing.
+
+**Tests.** `src/pomodoro.test.ts` is the first pomodoro file in the suite: 4 tests pinning what the UI is allowed
+to claim — an early finish credits the minutes actually run and opens a short break, the fourth session opens the
+long one, and *a running break and an idle record both come back `early: false` with the record equal to the
+input*. These are pins, not reds: `completeNow` already behaved this way, and the point of the file is that the
+toast may no longer assume otherwise. `tsc --noEmit` clean, `Tests 52 passed (52)`, `tools/verify.sh`
+`9 checks, 0 failure(s)`.
+
+**Browser, after the fix.**
+
+```text
+idle  → Hoàn tất sớm absent
+work  → present; click → "Đã ghi nhận phiên", cycle 1, session.phase "short"
+break → absent
+```
+
+**Limit.** The `else` toast is unreachable from the UI now that the button is gated, and there is no component
+test environment (jsdom was declined), so it is proven only by the unit test of `completeNow`, not by a click. The
+race that could still reach it — the 1-second tick effect at src/App.tsx:250 flipping the record between render and
+click — lands on the `early: true` branch with the pre-tick record, which credits the session that genuinely
+expired, so no false claim is made either way.
 
 ### Step 7
 

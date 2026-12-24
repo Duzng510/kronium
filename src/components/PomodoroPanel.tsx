@@ -163,14 +163,16 @@ export function PomodoroPanel({
                 <PauseIcon className="h-5 w-5" />
                 Tạm dừng
               </button>
-              <button
-                type="button"
-                onClick={onComplete}
-                className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-raised text-sm font-semibold active:bg-line"
-              >
-                <CheckIcon className="h-5 w-5" />
-                Hoàn tất sớm
-              </button>
+              {session.phase === "work" && (
+                <button
+                  type="button"
+                  onClick={onComplete}
+                  className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-raised text-sm font-semibold active:bg-line"
+                >
+                  <CheckIcon className="h-5 w-5" />
+                  Hoàn tất sớm
+                </button>
+              )}
             </div>
           )}
 

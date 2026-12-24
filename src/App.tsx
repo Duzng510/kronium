@@ -417,8 +417,14 @@ export default function App() {
     setPomodoro((prev) => (prev.session ? { ...prev, session: resumeSession(prev.session, Date.now()) } : prev));
 
   const completeFocus = () => {
-    setPomodoro((prev) => completeNow(prev, Date.now()).record);
-    pushToast("Đã ghi nhận phiên", "Phiên tập trung được tính, tới giờ nghỉ.");
+    const result = completeNow(pomodoro, Date.now());
+    setPomodoro(result.record);
+    pushToast(
+      result.early ? "Đã ghi nhận phiên" : "Không có gì để hoàn tất",
+      result.early
+        ? "Phiên tập trung được tính, tới giờ nghỉ."
+        : "Chỉ phiên tập trung đang chạy mới được ghi nhận sớm.",
+    );
   };
 
   const stopFocus = () => {
