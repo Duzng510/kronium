@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { LEGACY_STORAGE_KEY, STORAGE_KEY, autoSaveAllowed, loadItems, saveItems } from "./store";
+import {
+  LEGACY_STORAGE_KEY,
+  MAX_EPOCH_MS,
+  STORAGE_KEY,
+  autoSaveAllowed,
+  coerceNote,
+  loadItems,
+  parseImport,
+  saveItems,
+} from "./store";
 import { installStorage, uninstallStorage } from "./testLocalStorage";
 import type { ScheduleItem } from "./types";
 
@@ -153,5 +162,53 @@ describe("autoSaveAllowed", () => {
     // Skipping the guard is the bug itself, kept visible: the same two lines destroy the schedule on `main`.
     saveItems(report.items);
     expect(localStorage.getItem(STORAGE_KEY)).toBe("[]");
+  });
+});
+
+// The panel at src/components/NotesPanel.tsx:145 hands `note.updatedAt` straight to Intl, and Intl throws
+// RangeError on an Invalid Date — one absurd number in a backup file white-screens the whole app.
+describe("note timestamps against the range a Date can hold", () => {
+  afterEach(() => uninstallStorage());
+
+  it("clamps an absurd updatedAt so the notes panel keeps formatting it", () => {
+    const result = coerceNote({ text: "Ôn", updatedAt: 1e20 }, 0);
+    if (!("note" in result)) throw new Error(result.error);
+
+    expect(result.note.updatedAt).toBe(MAX_EPOCH_MS);
+    expect(Number.isNaN(new Date(result.note.updatedAt).getTime())).toBe(false);
+    expect(() => new Intl.DateTimeFormat("vi-VN").format(new Date(result.note.updatedAt))).not.toThrow();
+  });
+
+  it("falls back to now for every value a Date cannot name", () => {
+    const before = Date.now();
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, -1e20, -1, "1700000000000", null, undefined]) {
+      const result = coerceNote({ text: "Ôn", updatedAt: value }, 0);
+      expect("note" in result).toBe(true);
+      if ("note" in result) expect(result.note.updatedAt).toBeGreaterThanOrEqual(before);
+    }
+  });
+
+  it("keeps a note whose whole history is a bogus stamp instead of dropping it", () => {
+    const result = coerceNote({ text: "Ôn", createdAt: 1e20, updatedAt: 0 }, 0);
+    if (!("note" in result)) throw new Error(result.error);
+
+    expect(result.note.createdAt).toBe(MAX_EPOCH_MS);
+    expect(result.note.updatedAt).toBe(MAX_EPOCH_MS);
+  });
+
+  it("carries an absurd stamp through a real import file without losing the note", () => {
+    const json = JSON.stringify({
+      app: "kronium",
+      version: 3,
+      items: [ROW],
+      notes: [{ id: "n1", text: "Từ vựng", createdAt: 1e20, updatedAt: 1e20, pinned: false }],
+    });
+    const parsed = parseImport(json);
+
+    expect(parsed.error).toBeNull();
+    expect(parsed.notes).toHaveLength(1);
+    const [note] = parsed.notes ?? [];
+    expect(note.updatedAt).toBe(MAX_EPOCH_MS);
+    expect(() => new Intl.DateTimeFormat("vi-VN").format(new Date(note.updatedAt))).not.toThrow();
   });
 });

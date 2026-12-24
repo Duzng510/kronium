@@ -110,7 +110,9 @@ device dark-mode setting and re-reads it while the app is open. The switch is un
 Side notes are free text that is not an appointment: **Ghi chú** (the notepad button in the header). They live
 on their own key `kronium:v1:notes` as `{ id, text, createdAt, updatedAt, pinned }`, with `text` capped at the
 same 500 characters an item's note already uses — so moving a line between the two never truncates it. A blank
-note is never stored, `updatedAt` never precedes `createdAt`, and the list is always ordered pinned-first then
+note is never stored, `updatedAt` never precedes `createdAt`, and both stamps are clamped into the range a
+`Date` can hold (an absurd number from a hand-edited file becomes the furthest representable date rather than
+crashing the panel), and the list is always ordered pinned-first then
 most recently edited, in the panel, in the key and in the exported file alike. Notes are not linked to schedule
 items, are not covered by the v1 → v2 migration, and travel with the schedule in the one export file.
 

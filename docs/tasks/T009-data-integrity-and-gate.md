@@ -50,26 +50,27 @@ single gate, so none of this was checkable before it was fixed.
 - [x] **2.** `src/store.ts:150-163,254-255`, `src/notes.ts:42-44`, `src/App.tsx:218-231`: tell *empty* apart
   from *corrupt*. On corrupt: keep the original bytes in a `:corrupt:<ts>` backup key, do not auto-save, do not
   sweep alarms, toast the user, and leave import as the way back.
-- [ ] **3.** `src/store.ts:211-213`: clamp `epochMs` to `Date`'s representable range and reject non-finite, so
-  an imported `updatedAt: 1e20` cannot reach `Intl.DateTimeFormat.prototype.format` (measured: it throws
-  `RangeError: Invalid time value`).
-- [ ] **4.** `src/store.ts:343-345`: a schema-correct backup with `items: []` is legal (README already says
+- [x] **3.** `src/store.ts:287-290` (was 211-213): clamp `epochMs` to `Date`'s representable range and reject
+  non-finite, so an imported `updatedAt: 1e20` cannot reach `Intl.DateTimeFormat.prototype.format` (measured: it
+  throws `RangeError: Invalid time value`).
+- [ ] **4.** `src/store.ts:427-429` (was 343-345): a schema-correct backup with `items: []` is legal (README already says
   emptying the list is legal); report an error only when the field is missing, is not an array, or every entry
   was rejected. `notes` must still be read.
-- [ ] **5.** `src/store.ts:83,231`: deduplicate `id` on load and on import — `coerceItem` keeps whatever id the
+- [ ] **5.** `src/store.ts:83,308`: deduplicate `id` on load and on import — `coerceItem` keeps whatever id the
   file carried and `normalizeSlots` only repairs `slotNumber`, so two rows with one id survive together and
-  `App.tsx:309-313`, `ItemRow` `key` and toggle/delete all hit both rows.
-- [ ] **6.** `src/components/PomodoroPanel.tsx:156-173`, `src/App.tsx:393-396`: "Hoàn tất sớm" only exists
+  `App.tsx:336`, `ItemRow` `key` and toggle/delete all hit both rows.
+- [ ] **6.** `src/components/PomodoroPanel.tsx:156-173`, `src/App.tsx:419-422`: "Hoàn tất sớm" only exists
   during `phase === "work"`, and the toast reports what `completeNow` actually did instead of always claiming a
   session was credited.
-- [ ] **7.** `src/App.tsx:218-227` + `src/notifications.ts:149-169`: two overlapping syncs can leave an alarm
+- [ ] **7.** `src/App.tsx:230-240` + `src/notifications.ts:150-170`: two overlapping syncs can leave an alarm
   for an entry the user switched off. Cheapest fix only — a generation token that blocks a superseded
   `schedule()` — and the finding is appended to T008's existing registry line as an acceptance criterion.
-- [ ] **8.** `README.md:145-146`: the background-alert claim is corrected to the one-notification reality.
-- [ ] **9.** UI and docs sweep, one commit each: (a) `Thứ {dayLabel}` renders "Thứ T2"/"Thứ CN";
-  (b) `ItemSheet.tsx:75,118,153,254` hardcodes 24/120/500 that `store.ts` owns; (c) `index.html:9`
-  `theme-color` matches no token and the sheets use `bg-black/65` outside the palette; (d) `App.tsx:182-183`
-  comment overclaims and the 668-line component loses `useToasts`/`usePomodoro`; (e) `build-apk.yml:3-7`
+- [ ] **8.** `README.md:155-156`: the background-alert claim is corrected to the one-notification reality.
+- [ ] **9.** UI and docs sweep, one commit each: (a) `Thứ {dayLabel}` renders "Thứ T2"/"Thứ CN"
+  (`src/components/NowCard.tsx:131`, `src/time.ts:168`);
+  (b) `ItemSheet.tsx:75,118,153,254` hardcodes 24/120/500 that `store.ts:12-14` owns; (c) `index.html:9`
+  `theme-color` matches no token and the sheets use `bg-black/65` outside the palette; (d) `App.tsx:184-185`
+  comment overclaims and the god component loses `useToasts`/`usePomodoro`; (e) `build-apk.yml:3-7`
   ignores PRs entirely, so nothing runs on the branch under review.
 
 ## Risk and rollback
@@ -238,6 +239,45 @@ WebView is the same Web Storage API but a different process lifetime, which is B
 
 ### Step 3
 
+`- [x] done in commit` **`fix(store): clamp imported timestamps into the range a Date can hold`** — files:
+`src/store.ts`, `src/store.test.ts`, `README.md` §Notes.
+
+**RED, measured rather than asserted.** The scratch probe against the unfixed `epochMs`:
+
+```text
+RED-PROBE updatedAt=100000000000000000000 date=Invalid Date
+AssertionError: expected [Function] to not throw an error but 'RangeError: Invalid time value' was thrown
+```
+
+**The crash itself, in the browser.** `kronium:v1:notes` written with `updatedAt: 1e20`, the clamp line
+temporarily reverted, then a reload and one tap on **Ghi chú**:
+
+```text
+rootChildrenBefore: 1  →  rootChildrenAfter: 0     body text length: 0    notesRendered: false
+```
+
+The whole tree is gone, which is the white screen the report described — measured, not inferred. With the clamp
+restored, the same bytes produce:
+
+```text
+rootChildren: 1        notesRendered: true        "sửa lúc 07:00 17-10"
+kronium:v1:notes written back as …"createdAt":8640000000000,"updatedAt":8640000000000…
+```
+
+so the bogus value is not only survivable, it is healed on the next save. The trade-off is deliberate: the panel
+shows an absurd date the user can see and delete, instead of a dead app that shows nothing.
+
+**The rule.** `epochMs` returns the fallback for `NaN`, `±Infinity`, a non-number and anything ≤ 0, and clamps a
+finite number to `MAX_EPOCH_MS` (`8.64e15`, year 275760). `updatedAt = Math.max(updatedAt, createdAt)` needed no
+change once both halves are inside the range. Four tests cover it, including one that pushes the value through
+`parseImport` and formats the result.
+
+**Audit of the same class, closed rather than assumed.** Only two `Intl` formatters exist in the app: this one and
+`src/App.tsx:519`, which receives `Date.now()` and is therefore not reachable from file input. `countdownText`
+(src/time.ts:150-160) is integer arithmetic on strings, so an absurd `endsAt` from `readSession`
+(src/pomodoro.ts:197) renders a silly countdown but cannot throw — recorded below as a cosmetic candidate, not a
+crash.
+
 ### Step 4
 
 ### Step 5
@@ -269,6 +309,9 @@ Candidates for the next rows, found while working:
   unparseable value with `emptyRecord()`, and the effect at src/App.tsx:262 (`saveRecord`) writes on mount, so a
   damaged stats key is rewritten empty. The machinery from step 2 covers it in a few lines, but a session record is
   an object, not an array, so `readStoredArray` does not apply unchanged — it needs its own read, not a bolt-on.
+- `readSession` (src/pomodoro.ts:197) accepts any finite `endsAt`, so an imported `1e20` makes the panel read a
+  countdown of millions of years. It cannot throw and it self-corrects on the next `rollForward`, so it is cosmetic
+  — worth a clamp with the same bound if anyone opens a pomodoro-hardening row.
 - Arm the break-end alert (or drop the two-phase background claim) — needs B1/B2 conditions to verify.
 - T008: diff-based `syncNotifications`; step 7's acceptance criterion is now written into its registry line.
 - Split the remaining `App.tsx` bodies (`useSchedule`, `useNotes`, `useImportExport`) once a component test

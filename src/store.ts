@@ -276,9 +276,17 @@ export function autoSaveAllowed(origin: LoadOrigin): boolean {
   return origin !== "corrupt";
 }
 
-/** An epoch-ms stamp from untrusted data: a finite positive number, else the fallback. */
+/**
+ * The largest stamp a `Date` can hold (year 275760). Past it `new Date()` is Invalid and
+ * `Intl.DateTimeFormat.prototype.format` throws `RangeError: Invalid time value` — a render failure the notes
+ * panel cannot catch, so the bound belongs in the read rather than in a try/catch around the JSX.
+ */
+export const MAX_EPOCH_MS = 8_640_000_000_000;
+
+/** An epoch-ms stamp from untrusted data: a finite positive number clamped into what a `Date` can hold, else the fallback. */
 function epochMs(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : fallback;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return fallback;
+  return Math.min(Math.trunc(value), MAX_EPOCH_MS);
 }
 
 /**
