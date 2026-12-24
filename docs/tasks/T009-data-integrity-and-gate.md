@@ -44,7 +44,7 @@ single gate, so none of this was checkable before it was fixed.
 
 ## Plan (running record: one commit per step, ticked with its own evidence)
 
-- [ ] **1.** Verification foundation: `vitest` devDependency, `src/testLocalStorage.ts`, the first tests,
+- [x] **1.** Verification foundation: `vitest` devDependency, `src/testLocalStorage.ts`, the first tests,
   `tools/verify.sh` as the single report-only gate, and the gap lines in `AGENTS.md` §4/§6 and README §The gate
   updated to match. Files: `package.json`, `package-lock.json`, `vite.config.ts`, `tools/verify.sh`, `src/*.test.ts`.
 - [ ] **2.** `src/store.ts:150-163,254-255`, `src/notes.ts:42-44`, `src/App.tsx:218-231`: tell *empty* apart
@@ -90,6 +90,66 @@ Filled in per step as it lands. Law 4: each step's test was run against the unfi
 output is pasted here. Law 3: the gate tail is read by hand, not trusted from an exit code.
 
 ### Step 1
+
+`- [x] done in commit` **`test: add vitest and the single report-only gate`** — files: `package.json`,
+`package-lock.json`, `vitest.config.ts`, `tools/verify.sh`, `src/testLocalStorage.ts`,
+`src/testLocalStorage.test.ts`, `src/time.test.ts`, plus `AGENTS.md` §2/§4/§5/§6 and README Status /
+Requirements / §The gate.
+
+Dependency review (law 18): `npm i -D vitest` added **16 packages, 15 MIT + 1 Apache-2.0**
+(`expect-type`), all dev-only — `node_modules` is not shipped and `dependencies` is untouched, so the APK tree
+does not change. `npm audit` reported **0 vulnerabilities**. `vite` stayed at 8.4.4; vitest 5.1.2 declares
+`vite ^6.4.0 || ^7 || ^8` and `node ^22.12 || ^24 || >=26`. Measured on `node v26.15.1`, `npm 12.2.3`.
+
+GREEN, `tools/verify.sh`:
+
+```text
+— unit tests
+PASS vitest run
+       Tests 20 passed (20)
+       Test Files 2 passed (2)
+— build
+PASS vite build
+       ✓ built in 293ms
+       bundle, raw vs gzip — no budget is pinned, compare by eye:
+           298948 B raw      90669 B gzip  assets/index-B5KWNS8S.js
+            32764 B raw       6762 B gzip  assets/index-CJWPoSp7.css
+             4438 B raw      1307 B gzip  assets/web-B90lzd8T.js
+— gate purity
+PASS gate wrote nothing
+       git status identical before and after
+SUMMARY: 9 checks, 0 failure(s)
+```
+
+RED before GREEN (law 4), two ways:
+
+1. The runner proved itself while the fixtures were still wrong. Four assertions written from a reading of the
+   code failed against the real behaviour, which is how the repo discovered that `dayRangeLabel([1,2,3,4,5])`
+   renders **`T2–T6`** (JS day 5 is Friday = "T6"), that `[6,0]` renders **`T7–CN`**, that a 1439-minute lead on
+   an 08:00 bloc lands **08:01 the day before** with `crossedMidnight: true`, and that `notificationId(0, 0)` is
+   `1000` and does **not** throw. The committed fixtures pin the measured values, not the assumed ones.
+2. A deliberate break — `expect(dayLabel(0)).toBe("T9")` in `src/time.test.ts`, then reverted — went red through
+   the one-command gate, so the gate reports rather than absorbs a failure:
+
+```text
+FAIL vitest run
+       exit 1
+        Tests 1 failed | 19 passed (20)
+            × folds out-of-range days instead of reading undefined 8ms
+        FAIL  src/time.test.ts > dayLabel > folds out-of-range days instead of reading undefined
+       AssertionError: expected 'CN' to be 'T9' // Object.is equality
+SUMMARY: 9 checks, 1 failure(s)
+  FAIL vitest run
+```
+
+What the gate refuses to do, and why: `npx cap sync android` is **not** in it, because it copies `dist/` into
+`android/app/src/main/assets/public` — a gate that rewrites the tree cannot audit it (law 2). The same reasoning
+keeps any `--fix` out. `dist/` is gitignored, and the gate's scratch logs live in `mktemp -d`, not in the tree
+(law 7).
+
+Law 3, read by hand: the `PASS vitest run` line prints the reporter's own summary text rather than an exit code,
+which is why `plain()` strips the ANSI codes before grepping — the first version of the script reported an empty
+detail for a run that did pass, and a check that cannot print what it saw is not evidence.
 
 ### Step 2
 

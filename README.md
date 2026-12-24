@@ -11,12 +11,13 @@ off when the app is closed.
 
 ## Status
 
-Stage **prototype** — working app, no single gate yet; see [AGENTS.md](AGENTS.md) and
-[docs/TASKS.md](docs/TASKS.md).
+Stage **prototype** — working app, single report-only gate (`tools/verify.sh`), no device smoke yet; see
+[AGENTS.md](AGENTS.md) and [docs/TASKS.md](docs/TASKS.md).
 
 ## Requirements
 
-- Node.js with npm; the dependency tree is pinned by `package-lock.json`.
+- Node.js 22.12 or newer with npm (`vitest` declares that engine floor, and CI uses 24); the dependency tree is
+  pinned by `package-lock.json`. Tests need `npm ci`, not `npm ci --omit=dev`.
 - For the APK: Android SDK and JDK 21 — the version pinned as `JAVA_VERSION` in
   `.github/workflows/build-apk.yml` — or use that workflow instead of a local SDK.
 
@@ -147,14 +148,24 @@ device-local day and keep the last 60 days. When a session or a break ends the a
 
 ## The gate
 
-No single `tools/verify.sh` exists yet — the gap is recorded in [AGENTS.md](AGENTS.md) §6. The checks run
-today are:
+One command, report-only:
 
 ```bash
-npx tsc --noEmit
-npm run build
-npx cap sync android
+tools/verify.sh
 ```
+
+It checks `node`/`npm`/lockfile/`node_modules` as preconditions (a missing precondition is a FAIL, never a
+skip), then `tsc --noEmit`, `vitest run`, `vite build`, the bundle sizes, and finally that it wrote nothing.
+It deliberately does **not** run `npx cap sync android`: that rewrites
+`android/app/src/main/assets/public`, and a gate must not repair the tree it audits. Run it yourself when you
+want the Android assets refreshed:
+
+```bash
+npm run build && npx cap sync android
+```
+
+The checks it cannot run yet — linter, component tests, device smoke, bundle-size budget — are listed as
+`GAP` lines in its own output and recorded in [AGENTS.md](AGENTS.md) §4 and §6.
 
 ## Docs
 

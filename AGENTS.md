@@ -28,6 +28,8 @@ One fact has one home; read it, never inline it.
 | Toast swipe thresholds | `src/toastDrag.ts` |
 | Group colours and theme | `src/theme.ts`, `src/appearance.ts` |
 | Task state | [docs/TASKS.md](docs/TASKS.md) + `docs/tasks/TNNN-*.md` |
+| What the gate runs and what it refuses to run | [`tools/verify.sh`](tools/verify.sh) + this file §4 |
+| Test layout | `src/*.test.ts` next to the module under test; the storage fake is `src/testLocalStorage.ts` |
 | Build and APK pipeline | `.github/workflows/build-apk.yml` |
 
 ## 3. Conventions
@@ -40,9 +42,13 @@ One fact has one home; read it, never inline it.
 
 ## 4. The gate
 
-No single gate exists yet (recorded gap below). The only automated checks are `npm run build`
-(`tsc --noEmit` + `vite build`) and the APK workflow; there are no unit tests and no device/emulator
-smoke, so the `Mobile` profile minimum is not yet met.
+`tools/verify.sh` is the single verdict since T009 (2026-12-24): preconditions, `tsc --noEmit`, `vitest run`,
+`vite build`, bundle sizes, and a self-check that it wrote nothing. It is report-only — no `--fix`, and no
+`npx cap sync android`, which mutates `android/`. `npm run build` stays the pre-publish check.
+
+Still open, and the reason the `Mobile` profile minimum is not met: no device-or-emulator smoke, no linter,
+no component/e2e environment (vitest runs in `node`, `jsdom` was declined), no bundle-size budget. The gate
+prints each of these as a `GAP` line instead of skipping it silently.
 
 ## 5. Skill routing: by file type, before editing
 
@@ -50,9 +56,12 @@ smoke, so the `Mobile` profile minimum is not yet met.
 - `android/**`, `capacitor.config.ts`, `.github/workflows/*.yml` -> no skill for Android/Gradle; plan only,
   never apply against a live device.
 - `src/templates.ts`, `src/time.ts`, `src/templateBuckets.ts`, `src/toastDrag.ts` -> no skill; pure logic.
+- Tests (`src/*.test.ts`) -> no skill; run them through `tools/verify.sh`, which is the verdict.
 - This file wins: the repo's own laws never yield to a skill's commands.
 
 ## 6. Recorded gaps
 
-- No `tools/verify.sh` or test runner yet — prototype stage, no task owns them yet.
 - No `docs/adr/`: decisions so far are recorded in their task doc.
+- No linter and no bundle-size budget; both are `UI app (web)` profile minimums, listed as `GAP` by the gate.
+- The `Mobile` minimum of one device-or-emulator smoke has never been run; T009's blind points and their
+  measurement recipes are in [docs/tasks/T009-data-integrity-and-gate.md](docs/tasks/T009-data-integrity-and-gate.md).
