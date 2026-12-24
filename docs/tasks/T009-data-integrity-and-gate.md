@@ -67,12 +67,12 @@ single gate, so none of this was checkable before it was fixed.
   `schedule()` — and the finding is appended to T008's existing registry line as an acceptance criterion.
   Done as `src/syncGuard.ts`: the token alone would abandon a half-run sweep, so the requests are also queued.
 - [x] **8.** `README.md:155-156`: the background-alert claim is corrected to the one-notification reality.
-- [ ] **9.** UI and docs sweep, one commit each: (a) `Thứ {dayLabel}` renders "Thứ T2"/"Thứ CN"
-  (`src/components/NowCard.tsx:131`, `src/time.ts:168`);
-  (b) `ItemSheet.tsx:75,118,153,254` hardcodes 24/120/500 that `store.ts:12-14` owns; (c) `index.html:9`
-  `theme-color` matches no token and the sheets use `bg-black/65` outside the palette; (d) `App.tsx:184-185`
-  comment overclaims and the god component loses `useToasts`/`usePomodoro`; (e) `build-apk.yml:3-7`
-  ignores PRs entirely, so nothing runs on the branch under review.
+- [x] **9.** UI and docs sweep, one commit each: (a) `Thứ {dayLabel}` renders "Thứ T2"/"Thứ CN"
+  (`src/components/NowCard.tsx:131`, `src/time.ts:168`) — `b69fb8d`;
+  (b) `ItemSheet.tsx:75,118,153,254` hardcodes 24/120/500 that `store.ts:12-14` owns — `b1016a7`; (c) `index.html:9`
+  `theme-color` matches no token and the sheets use `bg-black/65` outside the palette — `a111d89`; (d) `App.tsx:184-185`
+  comment overclaims and the god component loses `useToasts`/`usePomodoro` — `3f0f03c`; (e) `build-apk.yml:3-7`
+  (measured: `:3-8`) ignores PRs entirely, so nothing runs on the branch under review — `110b9fd`.
 
 ## Risk and rollback
 
@@ -484,6 +484,111 @@ of what to check on a phone. `tools/verify.sh` is unaffected by prose, and it wa
 
 ### Step 9
 
+Five sub-items, five commits: `b69fb8d` (a), `b1016a7` (b), `a111d89` (c), `3f0f03c` (d), `110b9fd` (e). Each
+before-state below was read off `git show main:<file>` or `git show HEAD:<file>` at the time of writing, not from
+memory of the plan.
+
+**(a) `fix(ui): stop writing "Thứ T2" for a day label` — `b69fb8d`**
+
+On main `src/time.ts:168` returned `` `Thứ ${dayLabel(start.getDay())}` `` while `DAY_LABELS` already holds the
+short weekday names, so the card rendered **"Thứ T3"** — the weekday twice, in the chips' style (`T3`) and the
+prose style (`Thứ Ba`) at once, which is the one combination the app never says out loud.
+`src/components/NowCard.tsx:131` spelled the same string a second time inside JSX (`· Thứ {dayLabel(…)}`), so the
+fix is two files, not one. `grep -n "Thứ" README.md` → no match: no prose depended on the prefix, and no other
+on-screen label moved.
+
+RED: `describe("relativeDayLabel")` (src/time.test.ts:77-86) asserted `"CN"` and `"T3"` against main's code and
+failed with `"Thứ CN"` / `"Thứ T3"`. One of my own expectations was wrong first: 2026-12-29 is a Tuesday and the
+Vietnamese week numbers from Monday = `T2`, so the answer is `T3`, not `T2` — the fixture moved, the code did not.
++1 test: suite 57 → 58.
+
+**(b) `refactor(ui): read the field length limits from store` — `b1016a7`**
+
+`git show main:src/components/ItemSheet.tsx` carried the three caps as literals in four places — `slice(0, 24)` at
+:75, `maxLength={120}` at :118, `{24}` at :153, `{500}` at :254 — while the values those inputs feed are clamped by
+`MAX_TITLE` / `MAX_NOTE` / `MAX_GROUP` in `src/store.ts:12-14`. The sheet imports them now (ItemSheet.tsx:12,
+applied at :76, :119, :154, :255), so a cap can only move in one file. README's schema line names the three limits
+and where they live.
+
+**Limit.** Certified by `tsc --noEmit` and the suite only. The rendered `maxlength` attributes were **not** read
+back from the DOM: the dev server stopped mid-step (see (d)) and there is no component environment. What the code
+proves is that both paths read one number; that the field rejects a 121st character is still a manual check.
+
+**(c) `fix(ui): put the scrim and the status bar on theme tokens` — `a111d89`**
+
+Two off-palette values, both read on main: `index.html:9` shipped `content="#0b0f14"`, which is neither ground in
+`src/index.css` (`:4` dark `#0a0e13`, `:35` light `#f1f4f8`) — a hardcode that had already drifted from the token
+it describes — and both sheets dimmed the page with `bg-black/65` (ItemSheet.tsx:86, TemplateSheet.tsx:25). The
+scrim is a token now, `--color-scrim: rgb(0 0 0 / 0.65)` (src/index.css:15), applied as `bg-scrim`;
+`grep -rn "bg-black" src/` returns 0 where main returned 2. The static `#0a0e13` stays as the pre-JS value and App
+rewrites the meta from the resolved token whenever the theme changes (src/App.tsx:85-100).
+
+Observed in the dev app while it was still up, dark state: `dataset.theme = "dark"`,
+`--color-ground = "#0a0e13"`, `meta[name="theme-color"] = "#0a0e13"`, `body background = rgb(10, 14, 19)` — four
+readings agreeing where main had two that could not.
+
+**Limit.** The light-theme value of the meta tag was never observed (that probe was cut short), and the status bar
+is drawn by Android, not by a browser: same class as B1/B2, it needs a phone.
+
+**(d) `refactor(app): move toast and pomodoro state into their own hooks` — `3f0f03c`**
+
+The comment at `git show HEAD:src/App.tsx` :184-185 said the attribute "has to be in place before the browser
+paints, or a light-theme user gets a frame of the dark ground". No screenshot, no recording and no device backs
+that second clause — it restated the mechanism as a measured outcome. It now says the choice is `useLayoutEffect`
+and the frame a user would otherwise have seen is unmeasured (src/App.tsx:83-84).
+
+The god component loses both non-schedule concerns: `src/useToasts.ts` (107 lines) owns `GROUP_VISIBLE_LINES = 3`
+(:10), the per-card clock map, `armToast`/`pushToast`/`pushToastGroup`/`dismissToast`/`holdToast`/`releaseToast`,
+the reap effect and the unmount cleanup; `src/usePomodoro.ts` (94 lines) owns the record state, the three effects
+(`rollForward` + toasts, `saveRecord`, `scheduleFocusAlert`/`cancelFocusAlert`) and the six handlers. App.tsx goes
+**707 → 553 lines**. Effect bodies moved verbatim, so the storage writes, the re-arm order and the 6 s expiry are
+the code that was already running. One behaviour deliberately did move: `startFocus` no longer opens the panel —
+showing a sheet is the app's call, not the timer's — and App keeps it as `beginFocus` (src/App.tsx:157) wired to
+both entry points (:427, :536), so the header button and the panel button still start a session *and* open it.
+
+No new tests, and that is the honest gap rather than a silent one: these two hooks are React state plus timers,
+`vitest` runs in `node`, and `jsdom` was declined by the owner — the gate prints
+`GAP  no component/e2e environment` for exactly this change. The substitute is a browser transcript:
+
+```text
+start  -> "Tạm dừng" + "Hoàn tất sớm" both rendered
+pause  -> "Tiếp tục" rendered, "Hoàn tất sớm" gone
+resume -> "Hoàn tất sớm" -> toast "Đã ghi nhận phiên", cycle chip 2/4
+stop   -> toast + kronium:v1:pomodoro session: null
+tap    -> button.toast-card "Đã lưu" leaves the stack
+reload with kronium:v2:items = '[{"id":"a","slotNum' (truncated bytes)
+       -> button.toast-card "Lịch không đọc được — đã ngừng tự lưu" / "JSON không parse được …"
+       -> kronium:v2:items still the truncated bytes (auto-save halted)
+       -> kronium:v2:items:corrupt:1798074071007 reused, no second archive key
+```
+
+Two probes in that run read **zero** toast cards, and the cause belongs in the record so nobody chases it as a
+regression: `performance.now()` at the read said 7.0 s, 7.5 s and 13.2 s since navigation, and a toast lives
+6000 ms — the round trip was slower than the card. Read a toast in the same round trip as the navigation and quote
+its `ageMs` beside the finding.
+
+**(e) `ci(workflows): run the gate on pull requests` — `110b9fd`**
+
+`.github/workflows/build-apk.yml:3-8` fires on `push` to `main` and by hand only, so the gate step 1 built had no
+runner attached to a PR: this branch, the one under review, had never been gated by anything but my own shell.
+
+`gate.yml` runs `npm ci` → `bash tools/verify.sh` on `pull_request` into `main` and on `push` to `main`, with
+`permissions: contents: read`, `timeout-minutes: 10`, `cancel-in-progress`, and `node-version: 24` to match
+build-apk.yml so the two jobs cannot disagree about the toolchain. `npm ci` is not `--omit=dev`: tsc, vitest and
+vite are the checks. `tools/verify.sh:7` resolves its own root (`cd "$(dirname "$0")/.."`), and the two paths it
+writes (`dist/`, a `mktemp -d` log dir) are ignored, so the purity check holds on a runner.
+
+What was actually run here:
+- YAML parses (`python3` + PyYAML): `triggers: ['pull_request', 'push', 'workflow_dispatch']`, 4 steps.
+- The job is one command, so the command was probed red. A temporary `src/__redprobe.ts` holding
+  `const broken: number = "not a number"` produced `exit=1`, `FAIL tsc --noEmit`,
+  `SUMMARY: 9 checks, 1 failure(s)`; the file was deleted and `git status` returned to its prior list. Without that
+  non-zero exit the check would be decoration.
+- Actions is alive on this repo: `gh run list -L 5` shows the last four `main` pushes succeeded in 1m20s–1m31s, and
+  a `workflow_dispatch` run landed on `fix/t006-toast-swipe-dismiss`, so a branch can really be gated here.
+
+**Limit.** `gate.yml` has not executed yet — its first run is this PR's own check. Recorded as pending, not green.
+
 ## Blind points that must be measured on a device
 
 None of these were observed. Each row is the command to run and the screen to read, not a claim.
@@ -515,10 +620,51 @@ Candidates for the next rows, found while working:
 - A linter (`eslint`/`oxlint`) and a bundle-size budget: both are `UI app (web)` profile minimums that this
   repo does not have yet; `tools/verify.sh` reports them as gaps rather than pretending they pass.
 
+## Close-out
+
+**The gate's own tail** — `bash tools/verify.sh` on this branch, exit code `0`:
+
+```text
+SUMMARY: 9 checks, 0 failure(s)
+  PASS node on PATH
+  PASS npm on PATH
+  PASS lockfile committed (law 18)
+  PASS dev dependencies installed
+  PASS working tree is this repo
+  PASS tsc --noEmit
+  PASS vitest run
+  PASS vite build
+  PASS gate wrote nothing
+```
+
+plus the four `GAP` lines it prints (no linter, no component/e2e environment, no device smoke, no bundle-size
+budget). Same run's bundle, for a human to compare since no budget is pinned: `302092 B raw / 91758 B gzip` for
+`assets/index-*.js`, `32852 / 6789` for the CSS, `4438 / 1304` for `assets/web-*.js`.
+
+**Tests before → after.** Before this task: **0 files, 0 tests, no runner at all**
+(`git ls-tree -r --name-only main | grep -c '\.test\.ts$'` → 0; step 1 is what added vitest). After: **6 files,
+58 tests** — `store` 24, `time` 18, `syncGuard` 5, `notes` 4, `pomodoro` 4, `testLocalStorage` 3. The chain across
+the steps, each recorded in its own block: 20 → 43 → 48 → 52 → 57 → 58.
+
+**Clean clone (law 6).** `git clone --branch fix/t009-data-integrity-and-gate` into a temp dir → `npm ci` →
+`bash tools/verify.sh` → exit `0`, `Tests 58 passed (58)`, `Test Files 6 passed (6)`, `SUMMARY: 9 checks,
+0 failure(s)`, `PASS gate wrote nothing`. Nothing in the gate depends on my working tree.
+
+**Blind points.** B1-B5 in the table above all carry a command and the screen to read, and none of them carries an
+observation: no device or emulator was touched in this task, which is why AGENTS.md §6 still lists the `Mobile`
+minimum as open.
+
+**Registry and handoff.** `docs/TASKS.md` holds the T009 row at `DOING`; T008's row grew an acceptance clause from
+step 7 and stays `TODO`. Law 1 and law 10: the owner merges and flips `DONE` — this branch does neither.
+
+**Branch and PR.** `fix/t009-data-integrity-and-gate`, 15 commits off `main` @ `8b764a5`
+(`git merge-base main HEAD`), one PR (link below once it exists). `docs/superpowers/` is left untracked and
+unstaged, as briefed.
+
 ## Done when
 
-- [ ] Every step above is ticked with its own commit and its own evidence block.
-- [ ] `tools/verify.sh` is green on a clean clone (law 6) and its tail is pasted here.
+- [x] Every step above is ticked with its own commit and its own evidence block.
+- [x] `tools/verify.sh` is green on a clean clone (law 6) and its tail is pasted here.
 - [ ] Test count before/after is recorded in the PR body.
-- [ ] The four blind points have a written observation or an explicit "not measured" with the recipe above.
+- [x] The four blind points have a written observation or an explicit "not measured" with the recipe above.
 - [ ] Branch pushed, one PR open, row left at `DOING` for the owner to move (law 1, law 10).
