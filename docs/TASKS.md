@@ -13,6 +13,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T006 | Swipe to dismiss in-app toasts; group repeated warnings into one card | REVIEW | `fix/t006-toast-swipe-dismiss` | [T006](tasks/T006-toast-swipe-dismiss.md) | — |
 | T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
 | T008 | Sync notifications by diff instead of cancelling and rescheduling every entry | TODO | — | — | T007 (git only) |
+| T009 | Stop data loss on corrupt storage, close the import/export and pomodoro defects, build the first gate | DOING | `fix/t009-data-integrity-and-gate` | [T009](tasks/T009-data-integrity-and-gate.md) | T008 (shares the finding, not the code) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
@@ -68,3 +69,9 @@ once per id, all on the bridge's single handler thread. This row once read "176 
 calls", which counted every bloc as armed; the numbers are corrected here and T008's own acceptance counts **the
 ids handed to `cancel` and `schedule`** rather than a static call estimate. The fix is to send only the delta,
 which changes notification code and deserves its own gate.
+
+T009 is registered `DOING` on `fix/t009-data-integrity-and-gate` and owns the first gate. It exists because
+`src/store.ts:161-163` turns unreadable storage into `[]` and `src/App.tsx:218-227` then writes that `[]` back on
+mount, which is the whole schedule plus its alarms gone with no copy left; the import path carries four smaller
+versions of the same trust failure. Step 1 of that doc adds `vitest` (dev-only, named yes from the owner on
+2026-12-24) and `tools/verify.sh`, which is what AGENTS.md §4 and §6 recorded as missing.
