@@ -83,7 +83,8 @@ a `version: 1` or `version: 2` file still works: a file with no `notes` field le
 untouched, while `"notes": []` is read as an explicit clear. A file with `"items": []` is a backup of an emptied
 schedule and restores to exactly that; a file whose rows are all invalid is refused instead, because importing it
 would be a wipe. A missing or duplicated `slotNumber` is
-re-assigned. The three sample items load only when neither key has ever
+re-assigned, and a duplicated `id` gets a fresh one so two rows never share a key — an import says how many it
+re-issued, a stored list is repaired without a message. The three sample items load only when neither key has ever
 existed; delete every entry and the app will not re-seed itself.
 
 Two ready-made timetables, **Sinh viên** and **Người đi làm**, live in `src/templates.ts` and are reached from

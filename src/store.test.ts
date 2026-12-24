@@ -11,6 +11,7 @@ import {
   serializeState,
 } from "./store";
 import { installStorage, uninstallStorage } from "./testLocalStorage";
+import { notificationId } from "./time";
 import type { ScheduleItem } from "./types";
 
 const ARCHIVE_PREFIX = `${STORAGE_KEY}:corrupt:`;
@@ -257,5 +258,65 @@ describe("parseImport of a schedule with no items", () => {
     const parsed = parseImport(JSON.stringify({ app: "kronium", version: 3, notes: [] }));
 
     expect(parsed.error).toContain("thiếu mảng");
+  });
+});
+
+// `id` is what the sheet, the toggle and the delete match on, and it is the React key of both lists
+// (src/components/NotesPanel.tsx:101). Two rows with one id are one row that cannot be edited apart.
+describe("duplicate ids", () => {
+  afterEach(() => uninstallStorage());
+
+  const sameId = { ...ROW, id: "clash", slotNumber: 1 };
+  const sameIdAgain = { ...ROW, id: "clash", slotNumber: 2, title: "Mục trùng id" };
+
+  it("re-issues a clashing id on import and keeps both rows", () => {
+    const parsed = parseImport(JSON.stringify({ app: "kronium", version: 3, items: [sameId, sameIdAgain] }));
+    const ids = parsed.items.map((item) => item.id);
+
+    expect(parsed.error).toBeNull();
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(parsed.items.map((item) => item.title)).toEqual([ROW.title, "Mục trùng id"]);
+    expect(parsed.warnings.join(" ")).toContain("bị trùng");
+  });
+
+  it("leaves slotNumber alone while re-issuing, because the alarm id is built from it", () => {
+    const parsed = parseImport(JSON.stringify({ app: "kronium", version: 3, items: [sameId, sameIdAgain] }));
+
+    expect(parsed.items.map((item) => item.slotNumber)).toEqual([1, 2]);
+    expect(parsed.items.map((item) => notificationId(item.slotNumber, 0))).toEqual([
+      notificationId(1, 0),
+      notificationId(2, 0),
+    ]);
+  });
+
+  it("re-issues a clashing note id and says so once", () => {
+    const stamp = 1_700_000_000_000;
+    const parsed = parseImport(
+      JSON.stringify({
+        app: "kronium",
+        version: 3,
+        items: [ROW],
+        notes: [
+          { id: "clash", text: "Ghi chú một", createdAt: stamp, updatedAt: stamp, pinned: false },
+          { id: "clash", text: "Ghi chú hai", createdAt: stamp + 1, updatedAt: stamp + 1, pinned: false },
+        ],
+      }),
+    );
+    const ids = (parsed.notes ?? []).map((note) => note.id);
+
+    expect(new Set(ids).size).toBe(2);
+    expect((parsed.notes ?? []).map((note) => note.text).sort()).toEqual(["Ghi chú hai", "Ghi chú một"]);
+    expect(parsed.warnings.some((line) => line.includes("ghi chú bị trùng"))).toBe(true);
+  });
+
+  it("repairs a stored schedule with one shared id instead of quarantining it", () => {
+    installStorage({ [STORAGE_KEY]: JSON.stringify([sameId, sameIdAgain]) });
+    const report = loadItems();
+
+    expect(report.origin).toBe("current");
+    expect(report.detail).toBeNull();
+    expect(report.items).toHaveLength(2);
+    expect(new Set(report.items.map((item) => item.id)).size).toBe(2);
   });
 });

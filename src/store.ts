@@ -199,6 +199,27 @@ export function quarantine(key: string, raw: string, detail: string): string {
     : `${detail} Bản gốc vẫn ở ${key} và được sao lưu tại ${archived}.`;
 }
 
+/**
+ * `id` is the React key of both lists and the only thing the edit / toggle / delete handlers match on, so two
+ * rows sharing one id are one row that cannot be addressed apart. Re-issuing is lossless: nothing the user sees
+ * or the alarm layer uses derives from `id` — the notification id comes from `slotNumber`.
+ */
+export function dedupeIds<T extends { id: string }>(rows: T[]): { rows: T[]; reissued: number } {
+  const seen = new Set<string>();
+  let reissued = 0;
+  const unique = rows.map((row) => {
+    if (!seen.has(row.id)) {
+      seen.add(row.id);
+      return row;
+    }
+    reissued += 1;
+    const fresh = { ...row, id: uid() };
+    seen.add(fresh.id);
+    return fresh;
+  });
+  return { rows: unique, reissued };
+}
+
 interface ItemsDecode {
   items: ScheduleItem[];
   detail: string | null;
@@ -218,7 +239,7 @@ function decodeItems(raw: string): ItemsDecode {
   }
   const detail =
     rejected.length === 0 ? null : `${rejected.length} mục không đọc được: ${rejected.slice(0, 2).join(" ")}`;
-  return { items: normalizeSlots(items).items, detail };
+  return { items: normalizeSlots(dedupeIds(items).rows).items, detail };
 }
 
 export function seedItems(): ScheduleItem[] {
@@ -431,7 +452,11 @@ export function parseImport(input: string): ImportResult {
     return { items: [], notes: null, warnings, error: `Không có mục lịch hợp lệ nào trong file.${detail}` };
   }
 
-  const fixed = normalizeSlots(items);
+  const deduped = dedupeIds(items);
+  if (deduped.reissued > 0) {
+    warnings.push(`Đã cấp lại ${deduped.reissued} id mục lịch bị trùng nhau.`);
+  }
+  const fixed = normalizeSlots(deduped.rows);
   if (fixed.reassigned > 0) {
     warnings.push(`Đã gán lại ${fixed.reassigned} slotNumber bị thiếu hoặc trùng nhau.`);
   }
@@ -454,5 +479,9 @@ function readNotesField(parsed: unknown, warnings: string[]): Note[] | null {
     warnings.push("Mục `notes` không có ghi chú hợp lệ nào — giữ nguyên ghi chú đang có trên máy.");
     return null;
   }
-  return notes;
+  const unique = dedupeIds(notes);
+  if (unique.reissued > 0) {
+    warnings.push(`Đã cấp lại ${unique.reissued} id ghi chú bị trùng nhau.`);
+  }
+  return unique.rows;
 }

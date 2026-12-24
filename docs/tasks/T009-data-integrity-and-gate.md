@@ -56,7 +56,7 @@ single gate, so none of this was checkable before it was fixed.
 - [x] **4.** `src/store.ts:427-429` (was 343-345): a schema-correct backup with `items: []` is legal (README already says
   emptying the list is legal); report an error only when the field is missing, is not an array, or every entry
   was rejected. `notes` must still be read.
-- [ ] **5.** `src/store.ts:83,308`: deduplicate `id` on load and on import — `coerceItem` keeps whatever id the
+- [x] **5.** `src/store.ts:83,308`: deduplicate `id` on load and on import — `coerceItem` keeps whatever id the
   file carried and `normalizeSlots` only repairs `slotNumber`, so two rows with one id survive together and
   `App.tsx:336`, `ItemRow` `key` and toggle/delete all hit both rows.
 - [ ] **6.** `src/components/PomodoroPanel.tsx:156-173`, `src/App.tsx:419-422`: "Hoàn tất sớm" only exists
@@ -316,6 +316,56 @@ The emptied state survives a reload: the v2 key is present, so `loadItems` answe
 re-seeds — the behaviour README §Data already promised.
 
 ### Step 5
+
+`- [x] done in commit` **`fix(store): re-issue a duplicate id instead of hiding a row`** — files: `src/store.ts`,
+`src/notes.ts`, `src/store.test.ts`, `src/notes.test.ts`, `README.md` §Data.
+
+**RED.** Four fixtures in `src/store.test.ts` first, three red:
+
+```text
+× re-issues a clashing id on import and keeps both rows
+× re-issues a clashing note id and says so once
+× repairs a stored schedule with one shared id instead of quarantining it
+✓ leaves slotNumber alone while re-issuing, because the alarm id is built from it
+Tests 3 failed | 21 passed (24)
+```
+
+The fourth was green before the fix by construction — `normalizeSlots` reads `slotNumber` and never `id`, which is
+the property the repair depends on, so it stays pinned either way. The notes *load* path needed its own red run
+after the first cut of this step: with the `loadNotes` repair reverted, `Tests 1 failed | 3 passed (4)` —
+`expected 1 to be 2` on the size of the id set.
+
+**The rule.** `dedupeIds` (src/store.ts:207) keeps the first row's id and gives every later clash a fresh `uid()`.
+It runs at the four reads where an `id` arrives from outside the app: `decodeItems` (src/store.ts:242),
+`parseImport` items (src/store.ts:455), `readNotesField` (src/store.ts:482) and `loadNotes` (src/notes.ts:67) — the
+last one was not in the step's file list; the plan named `src/store.ts:83,308`, and `coerceNote` carries the same
+`text(raw.id).trim() || uid()` behaviour, so leaving the notes read un-deduped would have kept the symptom for one
+of the two lists an `id` keys. Re-issuing is lossless because nothing the user sees and nothing the alarm layer
+uses derives from `id`: the notification id is `1000 + slotNumber * 10 + jsDay`.
+
+An import *warns* — `Đã cấp lại N id mục lịch bị trùng nhau.`, one line per list — because the person chose that
+file and is owed to know their backup was not clean. A load repairs *silently*, because the bytes were readable;
+declaring them `corrupt` would halt the auto-save over a row that is already on screen, which is step 2's penalty
+for a different crime.
+
+**GREEN.** 24 tests in `src/store.test.ts`, 4 in `src/notes.test.ts`, `Tests 48 passed (48)` across the suite,
+`tools/verify.sh` exit 0 with `9 checks, 0 failure(s)`, `tsc --noEmit` clean.
+
+**Browser.** A real `change` event on the hidden file input with two rows sharing `id: "clash"`:
+
+```text
+stored:  [["Mục A",5,"clash"],["Mục B",6,"60d05e"]]
+toast:   "Đã cấp lại 1 id mục lịch bị trùng nhau."
+after deleting Mục B:  stored = [["Mục A","clash",5]], row list = ["09:00 Mục A Thứ T5"]
+```
+
+Two stored notes sharing `id: "dup"` survive a reload as `[["Ghi chú đầu","dup"],["Ghi chú sau","b1f81f57"]]`,
+both render, and **Ghim** on the first leaves the second `pinned: false` — the handler matches on
+`note.id === id` (src/App.tsx:398), so while the two rows shared an id one click was defined to flip both.
+
+**Limit.** No screenshot: the MCP browser reports a 0×0 viewport, so every line above is `innerText` /
+`localStorage` read through DOM scripting, in desktop Chromium, not the Android WebView. The note texts are what the
+panel rendered, not what a person saw on a screen.
 
 ### Step 6
 

@@ -53,3 +53,22 @@ describe("loadNotes against damaged storage", () => {
     expect(localStorage.getItem(NOTES_KEY)).toBe(damaged);
   });
 });
+
+describe("loadNotes against a stored id clash", () => {
+  afterEach(() => uninstallStorage());
+
+  it("re-issues the shared id and keeps the read honest", () => {
+    installStorage({
+      [NOTES_KEY]: JSON.stringify([
+        { ...NOTE, id: "dup", text: "Ghi chú đầu" },
+        { ...NOTE, id: "dup", text: "Ghi chú sau", updatedAt: 1_700_000_000_500 },
+      ]),
+    });
+    const read = loadNotes();
+
+    expect(read.origin).toBe("current");
+    expect(read.detail).toBeNull();
+    expect(read.notes.map((note) => note.text)).toEqual(["Ghi chú sau", "Ghi chú đầu"]);
+    expect(new Set(read.notes.map((note) => note.id)).size).toBe(2);
+  });
+});

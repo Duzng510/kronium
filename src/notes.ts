@@ -1,5 +1,5 @@
 import type { LoadOrigin, Note } from "./types";
-import { coerceNote, quarantine, readStoredArray } from "./store";
+import { coerceNote, dedupeIds, quarantine, readStoredArray } from "./store";
 
 /** Own key, like `kronium:v1:pomodoro` — an older build never reads it, so nothing migrates. */
 export const NOTES_KEY = "kronium:v1:notes";
@@ -64,7 +64,7 @@ export function loadNotes(): NotesRead {
     rejected.length === 0 ? null : `${rejected.length} ghi chú không đọc được: ${rejected.slice(0, 2).join(" ")}`;
 
   return {
-    notes: sortNotes(notes),
+    notes: sortNotes(dedupeIds(notes).rows),
     origin: reason === null ? "current" : "corrupt",
     detail: reason === null ? null : quarantine(NOTES_KEY, raw, reason),
   };
