@@ -626,7 +626,8 @@ Candidates for the next rows, found while working:
 
 ## Close-out
 
-**The gate's own tail** — `bash tools/verify.sh` on this branch, exit code `0`:
+**The gate's own tail** — `bash tools/verify.sh`, exit code `0`, run with the code in its shipped state. The doc
+lines that came after that run are markdown, which no check in the gate reads, so this is the branch's verdict:
 
 ```text
 SUMMARY: 9 checks, 0 failure(s)
@@ -662,9 +663,9 @@ minimum as open.
 step 7 and stays `TODO`. Law 1 and law 10: the owner merges and flips `DONE` — this branch does neither.
 
 **Branch and PR.** [`fix/t009-data-integrity-and-gate`](https://github.com/Duzng510/kronium/tree/fix/t009-data-integrity-and-gate)
-→ **[PR #9](https://github.com/Duzng510/kronium/pull/9)**, 15 commits off `main` @ `8b764a5`
-(`git merge-base main HEAD`). The PR body carries the test count before/after and the unproven list.
-`docs/superpowers/` was left untracked and unstaged, as briefed.
+→ **[PR #9](https://github.com/Duzng510/kronium/pull/9)**, branched from `main` @ `8b764a5`
+(`git merge-base main HEAD`): one commit per step, plus these close-out doc lines. The PR body carries the test
+count before/after and the unproven list. `docs/superpowers/` was left untracked and unstaged, as briefed.
 
 ## Done when
 
