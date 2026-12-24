@@ -587,11 +587,13 @@ What was actually run here:
 - Actions is alive on this repo: `gh run list -L 5` shows the last four `main` pushes succeeded in 1m20s–1m31s, and
   a `workflow_dispatch` run landed on `fix/t006-toast-swipe-dismiss`, so a branch can really be gated here.
 
-**Executed.** The PR's own check ran it: [run 51499669278](https://github.com/Duzng510/kronium/actions/runs/51499669278)
-— `pull_request`, `Gate`, all six steps ✓, `Tests 58 passed (58)`, `Test Files 6 passed (6)`, `SUMMARY: 9 checks,
-0 failure(s)`, and the four `GAP` lines printed on the runner too. So the trigger is proven to fire and the gate is
-proven portable outside my shell; what is *not* proven is that a red tree reddens the job — that was probed locally,
-by exit code only.
+**Executed.** Every push to the PR fires it, and it has: three runs so far, all green in 17-20s
+(`51499669278`, `51499849557`, `51500038879`), the last one covering the head at the time of writing —
+`Tests 58 passed (58)`, `Test Files 6 passed (6)`, `SUMMARY: 9 checks, 0 failure(s)`, and the four `GAP` lines
+printed on the runner too ([run log](https://github.com/Duzng510/kronium/actions/runs/51500038879)). So the trigger
+is proven to fire and the gate is proven portable outside my shell; what is *not* proven is that a red tree reddens
+the job — that was probed locally, by exit code only. This doc line adds a fourth run, which will report its own
+verdict on the PR.
 
 ## Blind points that must be measured on a device
 
