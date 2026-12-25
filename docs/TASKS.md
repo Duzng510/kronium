@@ -14,6 +14,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
 | T008 | Sync notifications by diff instead of cancelling and rescheduling every entry; the diff path must keep newest-write-wins, i.e. a sync overtaken while it waits never writes (src/syncGuard.ts, T009 step 7) | TODO | — | — | T007 (git only) |
 | T009 | Stop data loss on corrupt storage, close the import/export and pomodoro defects, build the first gate | DONE | `fix/t009-data-integrity-and-gate` | [T009](tasks/T009-data-integrity-and-gate.md) | T008 (shares the finding, not the code) |
+| T010 | Grow the export blob to `version: 4` so the pomodoro statistics travel, with the cloud laws committed | DOING | `feat/t010-blob-v4` | [T010](tasks/T010-blob-v4.md) | T009 (the gate runs the laws) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
@@ -78,6 +79,20 @@ versions of the same trust failure. Step 1 of that doc adds `vitest` (dev-only, 
 
 T009 **landed**: PR #9 merged into `main` @ `3ce986e` (2026-12-24), and the owner ordered the row flip on
 2026-12-25, which is what this paragraph and the `DONE` above record. The gate it built is the single verdict every
-later branch cites — T010's PR runs on it. What the task did *not* close is the `Mobile` profile minimum: no
+later branch cites — T010's PR ran on it. What the task did *not* close is the `Mobile` profile minimum: no
 device-or-emulator smoke was run inside it, so AGENTS.md §6 keeps that gap open and the blind points B1-B5 stay
 written with their recipes in the task doc.
+
+T010 was registered `DOING` on `feat/t010-blob-v4`, which began life **stacked** on `docs/cloud-backup-design` @
+`59bac3c` — a stacking this registry justified wrongly at the time ("both touch `README.md` and this registry"):
+measured now, `59bac3c` adds one markdown file and touches neither, so #13 landed on `main` directly once the spec
+merged as #10 @ `a0b2fb2`. The change itself: `EXPORT_VERSION` 3 → 4, one new `pomodoro` block in the export file,
+the running session never serialized, and the laws pinned as `tools/cloud-laws.mjs` (`npm run check:cloud`, and a
+step of the gate) — 18 K-A + 22 K-B assertions with 6 mutants, each of which turns the matrix red. It stops short of
+the restore side on purpose: `parseImport` now answers with `pomodoro`, but the import button does not yet write it
+back, because that needs `usePomodoro` to gain a setter and the merge rule (spec law K-D) to be decided, which
+belongs to the UI row.
+
+PR #13 merged that row's work into `main` @ `f10a66a` on 2026-12-25, and its row stays `DOING` on T009's footing:
+the Done-when of the task asks that the owner move it, and a `DONE` citation only becomes writable after their
+merge — which is exactly why the T009 flip above is its own branch rather than a line inside #13.

@@ -69,3 +69,14 @@ export interface PomodoroRecord {
   /** Machine-local "YYYY-MM-DD" key -> daily rollup. */
   days: Record<string, PomodoroDayStat>;
 }
+
+/**
+ * The pomodoro block an exported file or a cloud snapshot may hold. `session` is deliberately absent: `endsAt` is
+ * an absolute epoch-ms stamp, so replaying another device's value makes `rollForward` credit a phase that never
+ * ran and fire the pomodoro alert at a time nobody asked for.
+ */
+export interface PomodoroBlob {
+  cycle: number;
+  presetMinutes: number;
+  days: Record<string, PomodoroDayStat>;
+}

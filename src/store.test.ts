@@ -223,7 +223,7 @@ describe("parseImport of a schedule with no items", () => {
   const NOTE = { id: "n1", text: "Để dành", createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000, pinned: true };
 
   it("round-trips a backup that legitimately holds no items", () => {
-    const parsed = parseImport(serializeState([], [NOTE]));
+    const parsed = parseImport(serializeState([], [NOTE], null));
 
     expect(parsed.error).toBeNull();
     expect(parsed.items).toEqual([]);

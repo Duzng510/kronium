@@ -1,4 +1,4 @@
-import type { PomodoroDayStat, PomodoroPhase, PomodoroRecord, PomodoroSession } from "./types";
+import type { PomodoroBlob, PomodoroDayStat, PomodoroPhase, PomodoroRecord, PomodoroSession } from "./types";
 
 export const POMODORO_KEY = "kronium:v1:pomodoro";
 
@@ -206,28 +206,61 @@ function readSession(value: unknown): PomodoroSession | null {
   };
 }
 
+/**
+ * The daily rollup read out of untrusted bytes. One implementation serves both doors — stored JSON on this device
+ * and a blob that came from another machine or the cloud — so a restored file can never land on the device with a
+ * shape `loadRecord` itself would have rejected.
+ */
+function dayStatsFrom(raw: unknown): Record<string, PomodoroDayStat> {
+  if (typeof raw !== "object" || raw === null) return {};
+  const days: Record<string, PomodoroDayStat> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || typeof value !== "object" || value === null) continue;
+    const stat = value as Record<string, unknown>;
+    const sessions = typeof stat.sessions === "number" ? Math.max(0, Math.trunc(stat.sessions)) : 0;
+    const minutes = typeof stat.minutes === "number" ? Math.max(0, Math.trunc(stat.minutes)) : 0;
+    if (sessions > 0 || minutes > 0) days[key] = { sessions, minutes };
+  }
+  return days;
+}
+
+function cycleFrom(raw: unknown): number {
+  const cycle = typeof raw === "number" ? Math.trunc(raw) : 0;
+  return cycle < 0 ? 0 : cycle % SESSIONS_BEFORE_LONG_BREAK;
+}
+
+/** The only writer of the blob's `pomodoro` block: three fields, and never a fourth. */
+export function pomodoroForBlob(record: PomodoroRecord | null): PomodoroBlob | null {
+  if (record === null) return null;
+  return { cycle: record.cycle, presetMinutes: record.presetMinutes, days: { ...record.days } };
+}
+
+/**
+ * Read the blob's `pomodoro` block back. `null` means the block said nothing the schema can use, which the caller
+ * treats as "leave the device alone" — the same rule `notes` follows.
+ */
+export function pomodoroFromBlob(raw: unknown): PomodoroBlob | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const block = raw as Record<string, unknown>;
+  if (block.cycle === undefined && block.presetMinutes === undefined && block.days === undefined) return null;
+  return {
+    cycle: cycleFrom(block.cycle),
+    presetMinutes: clampPreset(block.presetMinutes),
+    days: dayStatsFrom(block.days),
+  };
+}
+
 export function parseRecord(input: string | null): PomodoroRecord {
   if (!input) return emptyRecord();
   try {
     const parsed: unknown = JSON.parse(input);
     if (typeof parsed !== "object" || parsed === null) return emptyRecord();
     const raw = parsed as Record<string, unknown>;
-    const days: Record<string, PomodoroDayStat> = {};
-    if (typeof raw.days === "object" && raw.days !== null) {
-      for (const [key, value] of Object.entries(raw.days as Record<string, unknown>)) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || typeof value !== "object" || value === null) continue;
-        const stat = value as Record<string, unknown>;
-        const sessions = typeof stat.sessions === "number" ? Math.max(0, Math.trunc(stat.sessions)) : 0;
-        const minutes = typeof stat.minutes === "number" ? Math.max(0, Math.trunc(stat.minutes)) : 0;
-        if (sessions > 0 || minutes > 0) days[key] = { sessions, minutes };
-      }
-    }
-    const cycleRaw = typeof raw.cycle === "number" ? Math.trunc(raw.cycle) : 0;
     return {
       session: readSession(raw.session),
-      cycle: cycleRaw < 0 ? 0 : cycleRaw % SESSIONS_BEFORE_LONG_BREAK,
+      cycle: cycleFrom(raw.cycle),
       presetMinutes: clampPreset(raw.presetMinutes),
-      days,
+      days: dayStatsFrom(raw.days),
     };
   } catch {
     return emptyRecord();

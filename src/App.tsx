@@ -307,7 +307,7 @@ export default function App() {
   const handleOpenExactAlarm = () => runWithFeedback(openExactAlarmSettings);
 
   const handleExport = () => {
-    const json = serializeState(items, notes);
+    const json = serializeState(items, notes, pomodoro);
     const filename = `kronium-${new Date().toISOString().slice(0, 10)}.json`;
     let saved = false;
     try {
@@ -323,7 +323,7 @@ export default function App() {
     } catch {
       saved = false;
     }
-    const summary = `${items.length} mục lịch · ${notes.length} ghi chú`;
+    const summary = `${items.length} mục lịch · ${notes.length} ghi chú · ${Object.keys(pomodoro.days).length} ngày thống kê`;
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(json).then(
         () =>
