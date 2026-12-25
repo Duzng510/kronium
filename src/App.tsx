@@ -42,6 +42,9 @@ import { TemplateSheet } from "./components/TemplateSheet";
 import { NotesPanel } from "./components/NotesPanel";
 import { PomodoroPanel } from "./components/PomodoroPanel";
 import { ToastStack } from "./components/ToastStack";
+import { createMockAdapter } from "./authMock";
+import { useAccount } from "./useAccount";
+import { AuthSheet } from "./components/AuthSheet";
 import { PlusIcon, NotesIcon, SlidersIcon, TimerIcon } from "./components/icons";
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
@@ -73,6 +76,10 @@ export default function App() {
   const [status, setStatus] = useState<NotificationStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const { toasts, pushToast, pushToastGroup, dismissToast, holdToast, releaseToast } = useToasts();
+  // Until T013 the account seam has one implementation, and it answers from memory instead of a server.
+  const cloud = useMemo(() => createMockAdapter(), []);
+  const account = useAccount(cloud.adapter, pushToast);
+  const [showAuth, setShowAuth] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const changeTheme = useCallback((preference: ThemePreference) => {
@@ -470,12 +477,15 @@ export default function App() {
             status={status}
             busy={busy}
             theme={themePref}
+            account={account}
+            isMock
             onThemeChange={changeTheme}
             onTest={handleTest}
             onResync={handleResync}
             onExport={handleExport}
             onImport={() => fileRef.current?.click()}
             onOpenTemplates={() => setShowTemplates(true)}
+            onOpenAuth={() => setShowAuth(true)}
             onOpenExactAlarm={handleOpenExactAlarm}
           />
         )}
@@ -525,6 +535,17 @@ export default function App() {
 
       {showTemplates && (
         <TemplateSheet onClose={() => setShowTemplates(false)} onApply={applyTemplate} />
+      )}
+
+      {showAuth && (
+        <AuthSheet
+          account={account}
+          mock={cloud}
+          onClose={() => {
+            account.close();
+            setShowAuth(false);
+          }}
+        />
       )}
 
       {showPomodoro && (

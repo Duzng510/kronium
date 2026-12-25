@@ -156,3 +156,21 @@ export function CheckIcon({ className }: IconProps) {
     </Svg>
   );
 }
+
+export function UserIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" />
+    </Svg>
+  );
+}
+
+export function ExitIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M13 4H6v16h7" />
+      <path d="M11 12h9M16.5 8.5 20 12l-3.5 3.5" />
+    </Svg>
+  );
+}
