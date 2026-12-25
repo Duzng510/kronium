@@ -48,7 +48,8 @@ One fact has one home; read it, never inline it.
 `--fix`, and no `npx cap sync android`, which mutates `android/`. `npm run build` stays the pre-publish check.
 `tools/cloud-laws.mjs` (also `npm run check:cloud`) is committed rather than parked in `/tmp` because `/tmp` here is
 tmpfs and the T001-T006 law scripts did not survive it; it runs the K-A/K-B blob matrix from the cloud spec §4.2 and
-proves each law bites by re-running it against a mutated copy outside the repo.
+the K-G/K-H/K-I account-UI laws from T011, and proves each law bites by re-running it against a mutated copy outside
+the repo.
 
 Still open, and the reason the `Mobile` profile minimum is not met: no device-or-emulator smoke, no linter,
 no component/e2e environment (vitest runs in `node`, `jsdom` was declined), no bundle-size budget. The gate
@@ -63,6 +64,11 @@ prints each of these as a `GAP` line instead of skipping it silently.
 - `src/store.ts`, `src/pomodoro.ts` -> no skill; pure logic under the cloud laws, so change them only together with
   `tools/cloud-laws.mjs` and keep `src/*.ts` runtime import specifiers explicit (`.ts`) — that is what lets the laws
   import the module in plain Node.
+- `src/cloud.ts`, `src/authState.ts` -> no skill; the seam and its reducer. `src/cloud.ts` imports nothing at all and
+  `src/authState.ts` reaches only relative paths, because law K-G loads both in plain Node — an SDK import there is a
+  gate failure, not a taste choice. Every sentence a person can read is declared once in `src/authState.ts`.
+- A form under `src/components/` -> `noValidate`, always: Chrome answers a bad `type="email"` in English before the
+  app's Vietnamese hint exists, and no text-scanning law can see it. T011 found this in a browser.
 - Tests (`src/*.test.ts`) -> no skill; run them through `tools/verify.sh`, which is the verdict.
 - This file wins: the repo's own laws never yield to a skill's commands.
 

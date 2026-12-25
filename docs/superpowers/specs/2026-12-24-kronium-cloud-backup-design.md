@@ -1,7 +1,12 @@
 # Kronium cloud backup + Google sign-in — design
 
-Status: **design approved in chat 2026-12-24, sections 1-4 reviewed and locked by the owner. No branch cut, no code written.**
-Owner gate: implementation of T009-T012 starts only after the owner finishes real-device QA (`C-A`..`C-J` in §4.5) and closes PR #6 / PR #7.
+Status: **design approved in chat 2026-12-24, sections 1-4 reviewed and locked by the owner.** Amended
+2026-12-25 (see D2′ above, §0.1 and §6): D2 is reversed, the numbering in §6 is realigned to the registry, and the
+gate below is lifted for the auth UI only.
+Owner gate: ~~implementation of T009-T012 starts only after the owner finishes real-device QA (`C-A`..`C-J` in §4.5)
+and closes PR #6 / PR #7.~~ **Lifted on 2026-12-25 by the owner for the UI slice only** ("làm giao diện đăng ký,
+đăng nhập cho tôi trước đi"), which became registry row T011. The gate still binds every row that touches the
+network: T012 (migration), T013 (adapter + OAuth + deps), T014 (cloud actions).
 
 Repo text is English (`docs/tasks/T002-english-port.md`); every user-visible string below is Vietnamese and is
 quoted exactly as it must render.
@@ -13,7 +18,7 @@ quoted exactly as it must render.
 | # | Decision | Notes |
 | --- | --- | --- |
 | D1 | Purpose is **identity + cloud backup** | not realtime sync, not a multi-client API |
-| D2 | v1 sign-in is **Google only**, via `signInWithOAuth` | email + password (`signUp`) is cut from v1, which also removes Supabase's built-in mailer limits from the critical path |
+| D2 | ~~v1 sign-in is **Google only**, via `signInWithOAuth`~~ **REVERSED 2026-12-25 → D2′:** v1 sign-in is **Google + email/password** | The original cut removed Supabase's mailer limits from the critical path. The owner asked for a "đăng ký" screen, and a Google-only flow has no registration step to show — the first OAuth sign-in silently creates the row. D2′ keeps Google as the primary action and adds `signUp` / `signInWithPassword` / `resetPasswordForEmail` behind a "Dùng email" link. The mailer cost D2 was avoiding is now an accepted dependency of T013, not of T011. |
 | D3 | Sign-in is **optional and default-off** | the app stays usable with no account and no network |
 | D4 | Multi-device semantics: **snapshot list, never overwrite** | every upload appends a row; restore picks one explicitly |
 | D5 | Blob carries `items + notes + pomodoro`; **theme stays device-local** | `kronium:v1:theme` (`src/appearance.ts:4`) is never uploaded |
@@ -27,7 +32,11 @@ quoted exactly as it must render.
    must be rewritten: offline is still the default and still the guaranteed mode; the cloud is an opt-in that can
    fail without touching local data. `docs/TASKS.md` records that a previous owner decision rejected a
    backend/login entirely — D1-D6 are a deliberate reversal of it, not an oversight.
-2. **`docs/TASKS.md` row format** gains four rows (T009-T012). One row = one task = one branch = one PR.
+2. **`docs/TASKS.md` row format** gains rows. Written on 2026-12-24 as "four rows (T009-T012)", but the registry
+   had already spent those two IDs on other work the same week — T009 is `data-integrity-and-gate` (DONE) and T010
+   is `blob-v4`. The realignment in §6 moves the cloud work to T011-T014 and leaves the blob task where it landed.
+3. **Sign-in stops being Google-only** (D2 → D2′, 2026-12-25), which adds an email + password path the owner had
+   closed on 2026-12-24. §5 is amended to match.
 
 ### 0.2 Things D6 makes impossible, and therefore kills
 
@@ -229,6 +238,9 @@ whose `pomodoro` contains `session` gets it **dropped with a warning**, never re
 
 ```ts
 // src/cloud.ts — must not import @supabase/supabase-js; this file is what a future server replaces.
+// Written this way in T011, which ships the identity half only. T014 appends the snapshot half:
+//   list(limit): Promise<SnapshotMeta[]>;  push(blob: unknown): Promise<void>;
+//   get(id: string): Promise<string>;      remove(id: string): Promise<void>;
 export interface SnapshotMeta {
   id: string;
   createdAt: number;   // epoch ms from created_at
@@ -237,17 +249,42 @@ export interface SnapshotMeta {
   bytes: number;
 }
 export class AuthCancelled extends Error {}   // the user closed the tab: not a failure
+export class AuthError extends Error {}       // `message` is already a Vietnamese sentence, never raw SDK text
+
+/** D2′, added by T011. Supabase splits these into separate calls; the seam keeps them as separate methods. */
+export type AuthPhase =
+  | "unconfigured" | "signedOut" | "pending" | "awaitingConfirmation" | "signedIn";
+export interface AuthUser {
+  email: string;
+  /** Which path created the row, kept so the UI can word its states honestly. */
+  via: "email" | "google";
+}
+export type SignUpOutcome = "signedIn" | "awaitingConfirmation";
+export interface SignUpResult { outcome: SignUpOutcome; user: AuthUser | null }
 
 export interface CloudAdapter {
-  uid(): Promise<string | null>;
-  signIn(): Promise<void>;                    // resolves only with a live session
+  /** The only read, and only at cold start. Afterwards the reducer in `src/authState.ts` owns every transition. */
+  restore(): { configured: boolean; user: AuthUser | null };
+  signInWithGoogle(): Promise<AuthUser>;
+  signUp(email: string, password: string, requireEmailConfirmation: boolean): Promise<SignUpResult>;
+  signInWithPassword(email: string, password: string): Promise<AuthUser>;
+  sendPasswordReset(email: string): Promise<void>;
   signOut(): Promise<void>;
-  list(limit: number): Promise<SnapshotMeta[]>;
-  push(blob: unknown): Promise<void>;
-  get(id: string): Promise<string>;           // JSON text, straight into parseImport()
-  remove(id: string): Promise<void>;
 }
 ```
+
+An adapter holds no phase of its own. A second copy of the same fact — a mock's internal `phase` sitting beside the
+React state — disagrees with the UI the first time a request fails, so `restore()` is a one-time read and every
+later transition is a reducer event.
+
+`signUp` returns a branch rather than `void` on purpose: with email confirmation enabled, Supabase answers
+`{ data: { session: null }, ... }` and the account does not exist yet for signing-in purposes. An adapter that
+hides that difference lets the UI be written against a flow the server does not have, which is the one way this
+seam can lie.
+
+**`awaitingConfirmation` is reachable only through `signUp`.** Nothing else enters it, and `signInWithPassword` on
+an unconfirmed address is an error the adapter reports with the same one sentence as a wrong password (§1 I-rule,
+law K-H) so the screen never becomes a way to enumerate which addresses are registered.
 
 `src/cloudSupabase.ts` is the only file that imports the SDK, and the only file whose column names leak: it maps
 `created_at → createdAt`, `item_count → itemCount`, etc. Nothing else in `src/` may reference Postgres column names.
@@ -389,17 +426,34 @@ toast, and no local write.
 
 ### 3.7 UI
 
-One new section **Tài khoản** in `src/components/SettingsPanel.tsx`, placed under the existing **Giao diện** block
-(panel header string at `src/components/SettingsPanel.tsx:53`). New file `src/components/AccountSection.tsx`.
+Split by D2′ across two rows. **T011** owns the identity half and the sheet; **T014** owns the snapshot list and
+the four cloud verbs, which need a server before they can be honest.
 
-- Signed out: `Lịch của bạn chỉ nằm trên máy này.` + button `Đăng nhập bằng Google`.
-- Signed in: the account email, then `Tải lên ngay`, `Danh sách bản lưu (n)`, `Đăng xuất`.
+One new section **Tài khoản** in `src/components/SettingsPanel.tsx`, placed under the existing **Giao diện** block
+(the `h4` at `src/components/SettingsPanel.tsx:77`). New files `src/components/AccountSection.tsx` and
+`src/components/AuthSheet.tsx`. The section holds status and buttons only; every field lives in the sheet, because
+that is how this repo already treats any multi-field form (`ItemSheet`, `TemplateSheet`) and a `SettingsPanel`
+carrying two forms plus a snapshot list triples its length. The sheet reuses the shell from
+`src/components/ItemSheet.tsx`: the `bg-scrim` button, `animate-sheet-in`, `min-h-[92dvh]`, `rounded-t-3xl`,
+`Field`, `inputClass`, `min-h-11`.
+
+- Unconfigured: `Dịch vụ đám mây chưa được cấu hình trên bản cài này.` — rendered by the mock as the `unconfigured`
+  phase so the state exists in code before T013 can produce it.
+- Signed out: `Lịch của bạn chỉ nằm trên máy này.` + `Đăng nhập bằng Google` + `Dùng email`.
+- Awaiting confirmation: `Kiểm tra hộp thư để xác nhận email.`
+- Signed in: the account email, then — T014 — `Tải lên ngay`, `Danh sách bản lưu (n)`, `Đăng xuất`.
 - Snapshot row: `12 thg 6 · 21:40 — 24 bloc · 5 ghi chú · 7,9 KB`, rendered from `created_at`, `item_count`,
   `note_count`, `bytes`.
 - Row tap → confirm sheet naming what will be replaced, then `Khôi phục`. **Xoá** is a separate button with its own
   confirmation, and deleting one snapshot must never look like signing out.
 - Empty list: `Chưa có bản lưu nào.` Offline/network error: `Không gọi được dịch vụ đám mây. Lịch trên máy vẫn nguyên.`
-- Pending: label switches to `Đang tải lên…` / `Đang mở Google…` and the control is disabled (I5).
+- Pending: label switches to `Đang tải lên…` / `Đang mở Google…` / `Đang gửi…` and the control is disabled (I5).
+- Wrong credentials — one sentence for a missing account and a bad password alike:
+  `Email hoặc mật khẩu không đúng.` Law **K-H** is what keeps it one sentence.
+- Password reset answers the same way whether or not the address exists:
+  `Nếu tài khoản tồn tại, chúng tôi đã gửi liên kết đặt lại.`
+- Every T011 screen carries `MÔ PHỎNG — chưa có máy chủ. Không có dữ liệu nào rời máy.`, because an in-memory mock
+  that looks like an account system is how a user ends up trusting a backup that does not exist.
 
 ### 3.8 Dependency and file delta
 
@@ -580,8 +634,11 @@ Custom Tabs, and notifications revoked by hand.
 
 ## 5. Out of scope, and known risks
 
-Not in v1: two-way/realtime sync, email + password and password reset, client-side encryption, auto-push on save,
-any server (D6), the notification-delta work already tracked as T008.
+Not in v1: two-way/realtime sync, ~~email + password and password reset~~ (**moved back in by D2′ on 2026-12-25 —
+the UI ships in T011, the real `signUp` / `signInWithPassword` / `resetPasswordForEmail` calls ship in T013**),
+client-side encryption, auto-push on save, any server (D6), the notification-delta work already tracked as T008.
+Still not in v1 after D2′: email deliverability testing (the mailer is the owner's Supabase project, not this
+repo), 2FA, in-app password change, and any "continue as guest" state beyond the default signed-out one.
 
 Risks accepted with eyes open:
 
@@ -599,14 +656,21 @@ Risks accepted with eyes open:
 
 | ID | Task | Gate |
 | --- | --- | --- |
-| T009 | Blob v4: `buildBlob`/`pomodoroForBlob`, `EXPORT_VERSION` 4, `parseImport` matrix, `.ts` specifiers if §4.1 route (a) is taken | K-A + K-B green, `npm run typecheck`, `npm run build` |
-| T010 | Migration + grants + RLS + retention trigger + `rls_isolation.sql` | §4.3 run on the real project, output in the doc; K-E green after staging |
-| T011 | `cloud.ts` + `cloudSupabase.ts` + OAuth PKCE + deep link + manifest intent filter + deps | K-C + K-F green; `npx cap sync android`; `C-A`/`C-B`/`C-D`/`C-J` |
-| T012 | `AccountSection` UI: push, list, restore, delete, sign-out | K-D green; `C-C`/`C-E`/`C-F`/`C-G`/`C-H`/`C-I` |
+| T010 *(was T009 in this table)* | Blob v4: `buildBlob`/`pomodoroForBlob`, `EXPORT_VERSION` 4, `parseImport` matrix, `.ts` specifiers | **landed** — merged `f10a66a`, K-A + K-B green, `tools/cloud-laws.mjs` committed. Row reads `REVIEW` for a phone read of the file. |
+| T011 | **Auth UI on a mock adapter** (D2′): `src/cloud.ts`, `src/authState.ts`, `src/authMock.ts`, `AccountSection.tsx`, `AuthSheet.tsx`, wired under **Giao diện** in `SettingsPanel.tsx` | K-G + K-H + K-I green; `tools/verify.sh` 0 failures; the sheet driven in a browser |
+| T012 *(was T010)* | Migration + grants + RLS + retention trigger + `rls_isolation.sql` | §4.3 run on the real project, output in the doc; K-E green after staging |
+| T013 *(was T011)* | `cloudSupabase.ts` + OAuth PKCE + deep link + manifest intent filter + the three deps | K-C + K-F green; `npx cap sync android`; `C-A`/`C-B`/`C-D`/`C-J` |
+| T014 *(was T012)* | Cloud actions UI: push, list, restore, delete, sign-out against the real adapter | K-D green; `C-C`/`C-E`/`C-F`/`C-G`/`C-H`/`C-I` |
+
+The renumbering is not cosmetic: `src/cloud.ts` was drawn in §3.2 without an email/password method, so T011 widens
+that interface now, while it is still the only consumer, rather than in T013 with the adapter behind it. T011 ships
+no network call, so the mock's contract is what T013 has to satisfy — a method T013 needs but T011 never renders is
+caught as a type error, not in the field.
 
 No row touches `src/notifications.ts`, so none of them waits on T008; K-F is what makes that a code fact rather
-than a claim. `docs/TASKS.md` gains four rows in this order, and README's opening line is rewritten in T012, when
-the feature is actually reachable from the UI.
+than a claim. `docs/TASKS.md` gains rows in this order. README's opening line ("fully offline on Android") is
+rewritten in **T014**, not T011: a mock adapter moves no bytes, so the sentence is still literally true while only
+the UI exists.
 
 ---
 
