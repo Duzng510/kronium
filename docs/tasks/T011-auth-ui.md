@@ -2,6 +2,7 @@
 
 - **Status:** REVIEW
 - **Branch:** `feat/t011-auth-ui` **Profile:** `UI app (web)` **Depends:** T010 (shares `tools/cloud-laws.mjs`)
+- **PR:** [PR #14](https://github.com/Duzng510/kronium/pull/14)
 - **Agent scope:** may push branch and open PR (law 10). The merge and the row's status stay the owner's: a landing
   citation only becomes true after the merge, so `DONE` is written by a later sweep commit, never inside this PR.
 
