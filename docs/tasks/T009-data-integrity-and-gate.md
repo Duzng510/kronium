@@ -1,11 +1,14 @@
 # T009: Stop data loss on corrupt storage, close import/export and pomodoro defects, build the first gate
 
-- **Status:** DOING
+- **Status:** DONE
 - **Branch:** `fix/t009-data-integrity-and-gate`, cut from `main` @ `8b764a5`
   **Profile:** `Mobile` (`android/`, Capacitor) + `UI app (web)` (`src/`) — **Depends:** none; T008 owns the
   diff-based notification sync this task deliberately does not re-implement
-- **PR:** open at the end of this doc (law 10: the agent's line is the PR, the owner merges)
-- **Agent scope:** may push this branch and open the PR; may **not** merge, may not flip the row `DONE`
+- **PR:** [PR #9](https://github.com/Duzng510/kronium/pull/9) — opened by this branch, merged by the owner
+- **Landed:** `main` @ `3ce986e` (PR #9, merged 2026-12-24; second parent `c0e6d34`, the branch tip)
+- **Agent scope:** may push this branch and open the PR; may **not** merge. The `DONE` flip was withheld until the
+  owner ordered it on 2026-12-25, and landed as `docs/t009-done-flip` rather than inside the feature branch — the
+  citation only becomes true after their merge.
 
 ## Goal
 
@@ -661,13 +664,18 @@ the steps, each recorded in its own block: 20 → 43 → 48 → 52 → 57 → 58
 observation: no device or emulator was touched in this task, which is why AGENTS.md §6 still lists the `Mobile`
 minimum as open.
 
-**Registry and handoff.** `docs/TASKS.md` holds the T009 row at `DOING`; T008's row grew an acceptance clause from
-step 7 and stays `TODO`. Law 1 and law 10: the owner merges and flips `DONE` — this branch does neither.
+**Registry and handoff.** When this branch landed, `docs/TASKS.md` held the T009 row at `DOING` on purpose: by law 1
+and law 10 the owner merges and flips, and this branch did neither. The owner merged PR #9 at `3ce986e` on
+2026-12-24 and ordered the flip on 2026-12-25, so the row now reads `DONE` citing that sha. T008's row still carries
+the acceptance clause step 7 grew into it and stays `TODO`: the diff-based sync it asks for was deliberately not
+implemented here.
 
-**Branch and PR.** [`fix/t009-data-integrity-and-gate`](https://github.com/Duzng510/kronium/tree/fix/t009-data-integrity-and-gate)
-→ **[PR #9](https://github.com/Duzng510/kronium/pull/9)**, branched from `main` @ `8b764a5`
-(`git merge-base main HEAD`): one commit per step, plus these close-out doc lines. The PR body carries the test
-count before/after and the unproven list. `docs/superpowers/` was left untracked and unstaged, as briefed.
+**Branch and PR.** **PR #9** → [https://github.com/Duzng510/kronium/pull/9](https://github.com/Duzng510/kronium/pull/9),
+carried by `fix/t009-data-integrity-and-gate` (cut from `main` @ `8b764a5`, `git merge-base main HEAD`): one commit
+per step, plus these close-out doc lines. The PR body carried the test count before/after and the unproven list.
+`docs/superpowers/` was left untracked and unstaged, as briefed — the design spec inside it got its own branch and
+PR (#10) on 2026-12-25. The merged branch is deleted at both ends, so the tree link above would 404: the commits
+survive inside `main` @ `3ce986e`, whose second parent is `c0e6d34`.
 
 ## Done when
 
@@ -676,4 +684,5 @@ count before/after and the unproven list. `docs/superpowers/` was left untracked
 - [x] Test count before/after is recorded in the PR body.
 - [x] The blind points (five by the time step 8 added one) each have a written observation or an explicit
   "not measured" with the recipe above.
-- [x] Branch pushed, one PR open, row left at `DOING` for the owner to move (law 1, law 10).
+- [x] Branch pushed, one PR open — **PR #9 merged at `3ce986e`**, and the row left `DOING` for the owner to move
+  (law 1, law 10), which they ordered on 2026-12-25; the `DONE` citation lives in the header above.

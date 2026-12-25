@@ -1,11 +1,21 @@
 # T010: Carry the pomodoro statistics in one v4 backup file
 
-- **Status:** DOING
+- **Status:** REVIEW
 - **Branch:** `feat/t010-blob-v4` **Profile:** `UI app (web)` **Depends:** T009 (the gate and `vitest` it added)
-- **Agent scope:** may push branch and open PR (owner asked for this task on 2026-12-25). Merge stays the owner's.
+- **PR:** [PR #13](https://github.com/Duzng510/kronium/pull/13) — [PR #11](https://github.com/Duzng510/kronium/pull/11)
+  carried the same commit first and was closed when its base branch was deleted after #10 merged
+- **Landed:** `main` @ `f10a66a` (PR #13, merged 2026-12-25; second parent `4cb1a0a`, the branch tip)
+- **Agent scope:** may push the branch and open the PR; the merge and the row's status stayed the owner's. The
+  status is written by its own commit on the sweep branch `docs/t009-done-flip`, never inside this PR, because a
+  landing citation only becomes true after the merge.
 
-Stacked on `docs/cloud-backup-design`, which carries the spec this task implements. Merging that branch first
-shrinks this PR to its own commits.
+Merged but not closed, on T006's footing: the row cites its landing sha and still waits for one thumb on one phone,
+which is what the `REVIEW` below means.
+
+Carved out of `docs/cloud-backup-design` @ `59bac3c` as a stack, a shape this task later proved **unnecessary**:
+`59bac3c` adds one markdown file and touches neither `README.md` nor `docs/TASKS.md`, so once the spec merged as
+#10 @ `a0b2fb2` the work went to `main` on its own through #13. The branch is deleted at both ends; the commits
+survive inside the merge.
 
 ## Goal
 
@@ -116,7 +126,13 @@ it was replaced, and the cloud snapshot the design was locked around had no pomo
 
 ## Done when
 
-K-A + K-B green with `PASS=n FAIL=0` and no red in 30 consecutive runs, `tools/verify.sh` green including the new
-cloud-law step, README and AGENTS.md agree with the tree, and the branch is pushed with one PR open. The row then
-stays `DOING` for the owner to move on merge, on T009's footing; a `DONE` row must cite `main` @ `<merge sha>`,
-which only exists after the merge. What closes the task for real is the owner seeing a `version: 4` file on a phone.
+- [x] K-A + K-B green with `PASS=46 FAIL=0` and no red in 30 consecutive runs.
+- [x] `tools/verify.sh` green including the new cloud-law step (`10 checks, 0 failure(s)`).
+- [x] README and AGENTS.md agree with the tree.
+- [x] Branch pushed, one PR open → **PR #13 merged at `f10a66a`**, and the row cites it. AGENTS.md §3 *requires* a
+  citation only of a `DONE` row; T006 and T007 are the precedent for a `REVIEW` row carrying its merge sha anyway.
+- [ ] **Not met, and named rather than buried:** nobody has read a `version: 4` file off a real device. That is the
+  box holding the row at `REVIEW` instead of `DONE`, exactly where T001, T003, T004, T005, T006 and T007 sit — the
+  merge sha records where the code landed, not where the feature was proven. Recipe in the Evidence section above:
+  run a session or two, **Cài đặt → Xuất JSON**, grep for `"pomodoro"`, expect `cycle` / `presetMinutes` / `days` and
+  no `"session"`, `"endsAt"` or `"lengthMinutes"` anywhere in the file.
