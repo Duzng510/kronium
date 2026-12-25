@@ -103,6 +103,21 @@ else
 fi
 
 echo
+echo "— cloud laws (tools/cloud-laws.mjs)"
+if [ -f tools/cloud-laws.mjs ]; then
+  code=$(run_out laws node tools/cloud-laws.mjs)
+  tally="$(plain "$LOG_DIR/laws.log" | grep -E '^PASS=[0-9]+ FAIL=[0-9]+' | tail -1)"
+  if [ "$code" -eq 0 ]; then
+    pass "cloud laws" "${tally:-exit 0}"
+  else
+    fail "cloud laws" "exit $code" "${tally:-no tally line found}"
+    plain "$LOG_DIR/laws.log" | grep -E '^FAIL' | head -15 | sed 's/^/       /'
+  fi
+else
+  fail "cloud laws" "tools/cloud-laws.mjs is missing — the K-A/K-B matrix is never skipped silently"
+fi
+
+echo
 echo "— build"
 if [ -d node_modules/vite ]; then
   code=$(run_out build npx --no-install vite build)

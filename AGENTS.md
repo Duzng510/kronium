@@ -23,6 +23,7 @@ One fact has one home; read it, never inline it.
 | Fact | Single source |
 | --- | --- |
 | Storage keys, schema and export format | [README.md](README.md) Data / Notes / Pomodoro sections; `src/store.ts`, `src/notes.ts`, `src/pomodoro.ts` |
+| Cloud backup + Google sign-in decisions, and the blob contract they pinned | [docs/superpowers/specs/2026-12-24-kronium-cloud-backup-design.md](docs/superpowers/specs/2026-12-24-kronium-cloud-backup-design.md); its machine checks live in `tools/cloud-laws.mjs` |
 | The two sample timetables | `src/templates.ts` |
 | Part-of-day buckets | `src/templateBuckets.ts` |
 | Toast swipe thresholds | `src/toastDrag.ts` |
@@ -43,8 +44,11 @@ One fact has one home; read it, never inline it.
 ## 4. The gate
 
 `tools/verify.sh` is the single verdict since T009 (2026-12-24): preconditions, `tsc --noEmit`, `vitest run`,
-`vite build`, bundle sizes, and a self-check that it wrote nothing. It is report-only — no `--fix`, and no
-`npx cap sync android`, which mutates `android/`. `npm run build` stays the pre-publish check.
+`tools/cloud-laws.mjs`, `vite build`, bundle sizes, and a self-check that it wrote nothing. It is report-only — no
+`--fix`, and no `npx cap sync android`, which mutates `android/`. `npm run build` stays the pre-publish check.
+`tools/cloud-laws.mjs` (also `npm run check:cloud`) is committed rather than parked in `/tmp` because `/tmp` here is
+tmpfs and the T001-T006 law scripts did not survive it; it runs the K-A/K-B blob matrix from the cloud spec §4.2 and
+proves each law bites by re-running it against a mutated copy outside the repo.
 
 Still open, and the reason the `Mobile` profile minimum is not met: no device-or-emulator smoke, no linter,
 no component/e2e environment (vitest runs in `node`, `jsdom` was declined), no bundle-size budget. The gate
@@ -56,6 +60,9 @@ prints each of these as a `GAP` line instead of skipping it silently.
 - `android/**`, `capacitor.config.ts`, `.github/workflows/*.yml` -> no skill for Android/Gradle; plan only,
   never apply against a live device.
 - `src/templates.ts`, `src/time.ts`, `src/templateBuckets.ts`, `src/toastDrag.ts` -> no skill; pure logic.
+- `src/store.ts`, `src/pomodoro.ts` -> no skill; pure logic under the cloud laws, so change them only together with
+  `tools/cloud-laws.mjs` and keep `src/*.ts` runtime import specifiers explicit (`.ts`) — that is what lets the laws
+  import the module in plain Node.
 - Tests (`src/*.test.ts`) -> no skill; run them through `tools/verify.sh`, which is the verdict.
 - This file wins: the repo's own laws never yield to a skill's commands.
 

@@ -1,13 +1,14 @@
-import type { LoadOrigin, Note, ScheduleItem } from "./types";
-import { DEFAULT_COLOR_ID, clampColorId } from "./theme";
-import { MAX_SLOT_NUMBER, endsAfterStart, isValidTime } from "./time";
+import type { LoadOrigin, Note, PomodoroBlob, PomodoroRecord, ScheduleItem } from "./types";
+import { pomodoroForBlob, pomodoroFromBlob } from "./pomodoro.ts";
+import { DEFAULT_COLOR_ID, clampColorId } from "./theme.ts";
+import { MAX_SLOT_NUMBER, endsAfterStart, isValidTime } from "./time.ts";
 
 export const STORAGE_KEY = "kronium:v2:items";
 /** The v1 schema is no longer written; it is read once to migrate. */
 export const LEGACY_STORAGE_KEY = "kronium:v1:items";
 export const EXPORT_APP = "kronium";
-/** v2 added `colorId`/`group`; v3 added the `notes` array to the same file. */
-export const EXPORT_VERSION = 3;
+/** v2 added `colorId`/`group`; v3 added the `notes` array; v4 added the `pomodoro` block. */
+export const EXPORT_VERSION = 4;
 
 export const MAX_TITLE = 120;
 export const MAX_NOTE = 500;
@@ -379,19 +380,37 @@ export function saveItems(items: ScheduleItem[]): void {
   }
 }
 
-/** One file is one backup: the schedule and the notes travel together. */
-export function serializeState(items: ScheduleItem[], notes: Note[]): string {
-  return JSON.stringify(
-    {
-      app: EXPORT_APP,
-      version: EXPORT_VERSION,
-      exportedAt: new Date().toISOString(),
-      items,
-      notes,
-    },
-    null,
-    2,
-  );
+/** One file is one backup: the schedule, the notes and the pomodoro stats travel together. */
+export interface ExportFile {
+  app: string;
+  version: number;
+  exportedAt: string;
+  items: ScheduleItem[];
+  notes: Note[];
+  pomodoro?: PomodoroBlob;
+}
+
+/**
+ * The state as one file. `pomodoroForBlob` is the only thing that turns a record into a block, so the running
+ * session cannot ride along on a path nobody reviewed.
+ */
+export function buildBlob(items: ScheduleItem[], notes: Note[], pomodoro: PomodoroRecord | null): ExportFile {
+  const blob: ExportFile = {
+    app: EXPORT_APP,
+    version: EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    items,
+    notes,
+  };
+  const block = pomodoroForBlob(pomodoro);
+  // Absent rather than null: an explicit null passes a key-exists check while failing a type check, which would
+  // turn "this file says nothing about pomodoro" into a rejected row.
+  if (block !== null) blob.pomodoro = block;
+  return blob;
+}
+
+export function serializeState(items: ScheduleItem[], notes: Note[], pomodoro: PomodoroRecord | null): string {
+  return JSON.stringify(buildBlob(items, notes, pomodoro), null, 2);
 }
 
 export interface ImportResult {
@@ -401,13 +420,19 @@ export interface ImportResult {
    * An array — including an empty one — is the file's own list and replaces what is on the device.
    */
   notes: Note[] | null;
+  /**
+   * `null` means the file carried no usable `pomodoro` block, so the stats on the device must survive.
+   * A block — even one with `days: {}` — is the file's own state and replaces what is stored.
+   * It never contains a running session.
+   */
+  pomodoro: PomodoroBlob | null;
   warnings: string[];
   error: string | null;
 }
 
-/** Parse the JSON the user picked or typed in; accepts v1, v2 and v3 files and re-assigns missing/duplicate slotNumbers. */
+/** Parse the JSON the user picked or typed in; accepts v1 through v4 files and re-assigns missing/duplicate slotNumbers. */
 export function parseImport(input: string): ImportResult {
-  const empty: ImportResult = { items: [], notes: null, warnings: [], error: null };
+  const empty: ImportResult = { items: [], notes: null, pomodoro: null, warnings: [], error: null };
   let parsed: unknown;
   try {
     parsed = JSON.parse(input);
@@ -449,7 +474,7 @@ export function parseImport(input: string): ImportResult {
   // Rows that were present and all failed to coerce are a different thing: restoring that would be a wipe.
   if (rawItems.length > 0 && items.length === 0) {
     const detail = warnings[0] ? ` ${warnings[0]}` : "";
-    return { items: [], notes: null, warnings, error: `Không có mục lịch hợp lệ nào trong file.${detail}` };
+    return { items: [], notes: null, pomodoro: null, warnings, error: `Không có mục lịch hợp lệ nào trong file.${detail}` };
   }
 
   const deduped = dedupeIds(items);
@@ -461,7 +486,8 @@ export function parseImport(input: string): ImportResult {
     warnings.push(`Đã gán lại ${fixed.reassigned} slotNumber bị thiếu hoặc trùng nhau.`);
   }
   const notes = readNotesField(parsed, warnings);
-  return { items: fixed.items, notes, warnings, error: null };
+  const pomodoro = readPomodoroField(parsed, warnings);
+  return { items: fixed.items, notes, pomodoro, warnings, error: null };
 }
 
 /** Coerce the optional `notes` field; a field full of junk is reported and treated as silent, never as a clear. */
@@ -484,4 +510,23 @@ function readNotesField(parsed: unknown, warnings: string[]): Note[] | null {
     warnings.push(`Đã cấp lại ${unique.reissued} id ghi chú bị trùng nhau.`);
   }
   return unique.rows;
+}
+
+/**
+ * Coerce the optional `pomodoro` field. A block that names none of the three fields is reported and treated as
+ * silent, never as a clear; a block that carries a running session loses the session, because `endsAt` is an
+ * absolute stamp from another machine's wall clock and replaying it fires an alert nobody asked for.
+ */
+function readPomodoroField(parsed: unknown, warnings: string[]): PomodoroBlob | null {
+  if (!isRecord(parsed) || !isRecord(parsed.pomodoro)) return null;
+
+  const block = pomodoroFromBlob(parsed.pomodoro);
+  if (block === null) {
+    warnings.push("Mục `pomodoro` không có dữ liệu hợp lệ nào — giữ nguyên thống kê đang có trên máy.");
+    return null;
+  }
+  if (parsed.pomodoro.session !== null && parsed.pomodoro.session !== undefined) {
+    warnings.push("Đã bỏ qua phiên pomodoro đang chạy trong file.");
+  }
+  return block;
 }
