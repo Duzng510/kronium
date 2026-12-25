@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Cloud laws, K-A and K-B — the matrix in docs/superpowers/specs/2026-12-24-kronium-cloud-backup-design.md §4.2.
+// K-G, K-H and K-I — the account UI laws in docs/tasks/T011-auth-ui.md.
 // Committed instead of parked in /tmp because /tmp is tmpfs here and the T001-T006 law scripts are gone with it.
 // House style: one PASS/FAIL line per assertion, a final `PASS=n FAIL=m`, exit code m. No assertion library.
 // K-C..K-F belong to the tasks that create their subjects; this file grows, it is not rewritten.
@@ -145,6 +146,90 @@ function runSuite(store, pomodoroModule, sink) {
   say("K-B", "unparsable input still answers with the full result shape", broken.error !== null && broken.pomodoro === null && broken.items.length === 0 && broken.notes === null);
 }
 
+/**
+ * K-G, K-H and K-I — the account UI, docs/tasks/T011-auth-ui.md. These read the source as text rather than
+ * running it, because what they guard is what a future commit is allowed to *add*: a dependency at the seam, a
+ * storage write in the auth layer, a new blob key, an English string on a Vietnamese screen.
+ */
+const AUTH_SOURCES = {
+  cloud: "src/cloud.ts",
+  authState: "src/authState.ts",
+  authMock: "src/authMock.ts",
+  useAccount: "src/useAccount.ts",
+  authSheet: "src/components/AuthSheet.tsx",
+  accountSection: "src/components/AccountSection.tsx",
+};
+
+async function readAuthSources(root) {
+  const texts = {};
+  for (const [key, file] of Object.entries(AUTH_SOURCES)) {
+    texts[key] = await readFile(join(root, file), "utf8");
+  }
+  return texts;
+}
+
+/** A law about what a module does must not read what the module says about itself in prose. */
+function codeOnly(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\n)[ \t]*\/\/[^\n]*/g, "\n");
+}
+
+function specifiers(text) {
+  return [...codeOnly(text).matchAll(/\bfrom\s+["']([^"']+)["']/g)].map((match) => match[1]);
+}
+
+/**
+ * Only the words a person can see: attributes the browser renders and the text between tags. Class names,
+ * `type="email"` and `autoComplete` are machine vocabulary and stay out of the scan.
+ */
+function renderedCopy(text) {
+  const patterns = [
+    /aria-label="([^"]*)"/g,
+    /placeholder="([^"]*)"/g,
+    /\blabel="([^"]*)"/g,
+    /^\s*(?:label|submit):\s*"([^"]*)"/gm,
+    />\s*([^<>{}[\]()]+?)\s*</g,
+  ];
+  const seen = [];
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      if (match[1].trim() !== "") seen.push(match[1].trim());
+    }
+  }
+  return seen;
+}
+
+const ENGLISH_UI_WORDS = ["Sign in", "Sign up", "Log in", "Log out", "Password", "Confirm", "Forgot", "Continue with", "Create account"];
+
+function runAuthSuite(store, cloud, authState, texts, sink) {
+  const say = (group, name, condition, detail = "") => sink({ group, name, ok: condition, detail });
+  const pure = [texts.cloud, texts.authState, texts.authMock, texts.useAccount];
+
+  // — K-G: the seam stays a seam
+  say("K-G", "src/cloud.ts imports nothing at all", specifiers(texts.cloud).length === 0, `got ${JSON.stringify(specifiers(texts.cloud))}`);
+  say("K-G", "src/authState.ts reaches only its own tree", specifiers(texts.authState).every((from) => from.startsWith(".")), JSON.stringify(specifiers(texts.authState)));
+  say("K-G", "both load in plain Node without a bundler", typeof cloud.AuthError === "function" && typeof authState.reduceAuth === "function");
+  say("K-G", "no auth module names a transport", pure.every((text) => !/\bfetch\(|XMLHttpRequest|WebSocket|supabase|axios|navigator\./.test(codeOnly(text))), "an SDK call belongs to T013, not to the seam");
+
+  // — K-H: the account UI may not touch the schedule
+  say("K-H", "no auth file reads or writes storage", Object.values(texts).every((text) => !/localStorage|sessionStorage|indexedDB|document\.cookie|kronium:v/.test(codeOnly(text))));
+  say("K-H", "the blob still carries exactly the five keys", sortedKeys(store.buildBlob([], [], null)) === "app,exportedAt,items,notes,version", `got ${sortedKeys(store.buildBlob([], [], null))}`);
+  say("K-H", "and exactly one more when a record exists", sortedKeys(store.buildBlob([ITEM], [NOTE], RECORD)) === "app,exportedAt,items,notes,pomodoro,version", `got ${sortedKeys(store.buildBlob([ITEM], [NOTE], RECORD))}`);
+  say("K-H", "sign-in state never rides along in a backup", Object.keys(store.buildBlob([ITEM], [NOTE], RECORD)).every((key) => !/account|user|auth|email|token|session/i.test(key)), JSON.stringify(Object.keys(store.buildBlob([ITEM], [NOTE], RECORD))));
+  const refusals = [...texts.authMock.matchAll(/new AuthError\(\s*([A-Za-z_.]+)/g)].map((match) => match[1]);
+  say("K-H", "the mock refuses with a pinned sentence, never its own", refusals.length === 2 && refusals.every((name) => name === "BAD_CREDENTIALS" || name === "NETWORK_LINE"), `got ${JSON.stringify(refusals)}`);
+
+  // — K-I: the copy on the screen
+  say("K-I", "the enumeration-proof refusal still reads as designed", authState.BAD_CREDENTIALS === "Email hoặc mật khẩu không đúng.", `got ${authState.BAD_CREDENTIALS}`);
+  say("K-I", "the awaiting and mock lines are intact", authState.AWAITING_LINE === "Kiểm tra hộp thư để xác nhận email." && authState.MOCK_BADGE.includes("MÔ PHỎNG"));
+  say("K-I", "the sheet renders the constants instead of retyping them", /\bMOCK_BADGE\b/.test(texts.authSheet) && /\bAWAITING_LINE\b/.test(texts.authSheet) && /\bMOCK_BADGE\b/.test(texts.accountSection));
+  const onScreen = renderedCopy(`${texts.authSheet}\n${texts.accountSection}`);
+  say("K-I", "no English label reaches a Vietnamese screen", onScreen.every((chunk) => ENGLISH_UI_WORDS.every((word) => !chunk.includes(word))), JSON.stringify(onScreen.filter((chunk) => ENGLISH_UI_WORDS.some((word) => chunk.includes(word)))));
+  const lines = ["unconfigured", "signedOut", "pending", "awaitingConfirmation"].map((phase) => authState.describeAuthPhase({ phase, user: null, error: null }));
+  say("K-I", "every status line is Vietnamese prose", lines.every((line) => /[àáảãạăâđêôơưịỳọự]/i.test(line)), JSON.stringify(lines));
+  say("K-I", "a signed-in line is the address and nothing else", authState.describeAuthPhase({ phase: "signedIn", user: { email: "dung@gmail.com", via: "email" }, error: null }) === "dung@gmail.com");
+  say("K-I", "the app, not the browser, answers a bad address", /<form[\s\S]{0,120}?noValidate/.test(texts.authSheet), "an un-`noValidate` form lets Chrome pop its own English bubble over the Vietnamese one");
+}
+
 const MUTANTS = [
   {
     id: "M-A1",
@@ -194,6 +279,62 @@ const MUTANTS = [
     to: "    days: block.days ?? {},",
     claim: "restore a blob's days without the schema clamp",
   },
+  {
+    id: "M-G1",
+    group: "K-G",
+    file: "src/cloud.ts",
+    from: "export type AuthPhase =",
+    to: 'import { readFileSync } from "node:fs";\n\nexport type AuthPhase =',
+    claim: "let a package into the file that is only types",
+  },
+  {
+    id: "M-G2",
+    group: "K-G",
+    file: "src/authState.ts",
+    from: 'import type { AuthPhase, AuthUser } from "./cloud.ts";',
+    to: 'import type { AuthPhase, AuthUser } from "@react-oauth/google";',
+    claim: "point the state machine at an SDK instead of the seam",
+  },
+  {
+    id: "M-H1",
+    group: "K-H",
+    file: "src/authMock.ts",
+    from: "  const accounts = new Map<string, MockAccount>();",
+    to: '  const accounts = new Map<string, MockAccount>();\n  const persist = (address: string) => localStorage.setItem("kronium:v1:auth", address);',
+    claim: "keep mock accounts in localStorage",
+  },
+  {
+    id: "M-H2",
+    group: "K-H",
+    file: "src/store.ts",
+    from: "  if (block !== null) blob.pomodoro = block;",
+    to: "  if (block !== null) blob.pomodoro = block;\n  blob.account = null;",
+    claim: "record the signed-in address in the export blob",
+  },
+  {
+    id: "M-I1",
+    group: "K-I",
+    file: "src/components/AuthSheet.tsx",
+    from: 'aria-label="Mật khẩu"',
+    to: 'aria-label="Password"',
+    claim: "ship an English field label",
+  },
+  {
+    id: "M-I2",
+    group: "K-I",
+    file: "src/authState.ts",
+    from: 'export const BAD_CREDENTIALS = "Email hoặc mật khẩu không đúng.";',
+    to: 'export const BAD_CREDENTIALS = "Sai thông tin đăng nhập.";',
+    claim: "reword the sentence that hides which half was wrong",
+  },
+  {
+    id: "M-I3",
+    group: "K-I",
+    file: "src/components/AuthSheet.tsx",
+    from: "      <form\n        noValidate",
+    to: "      <form",
+    claim: "leave native browser validation switched on",
+  },
 ];
 
 async function materialise(mutant) {
@@ -210,6 +351,9 @@ async function materialise(mutant) {
     dir,
     store: await import(pathToFileURL(join(dir, "src/store.ts")).href),
     pomodoro: await import(pathToFileURL(join(dir, "src/pomodoro.ts")).href),
+    cloud: await import(pathToFileURL(join(dir, "src/cloud.ts")).href),
+    authState: await import(pathToFileURL(join(dir, "src/authState.ts")).href),
+    texts: await readAuthSources(dir),
   };
 }
 
@@ -220,8 +364,11 @@ async function main() {
 
   const store = await import(pathToFileURL(join(ROOT, "src/store.ts")).href);
   const pomodoro = await import(pathToFileURL(join(ROOT, "src/pomodoro.ts")).href);
+  const cloud = await import(pathToFileURL(join(ROOT, "src/cloud.ts")).href);
+  const authState = await import(pathToFileURL(join(ROOT, "src/authState.ts")).href);
+  const texts = await readAuthSources(ROOT);
 
-  const census = { "K-A": { total: 0 }, "K-B": { total: 0 } };
+  const census = { "K-A": { total: 0 }, "K-B": { total: 0 }, "K-G": { total: 0 }, "K-H": { total: 0 }, "K-I": { total: 0 } };
 
   const record = (group, name, condition, detail = "") => {
     if (condition) {
@@ -233,20 +380,27 @@ async function main() {
     }
   };
 
-  console.log("— K-A + K-B over src/store.ts, src/pomodoro.ts");
-  runSuite(store, pomodoro, ({ group, name, ok, detail }) => {
+  const tally = ({ group, name, ok, detail }) => {
     census[group].total += 1;
     record(group, name, ok, detail);
-  });
+  };
+
+  console.log("— K-A + K-B over src/store.ts, src/pomodoro.ts");
+  runSuite(store, pomodoro, tally);
+
+  console.log("\n— K-G + K-H + K-I over the account UI");
+  runAuthSuite(store, cloud, authState, texts, tally);
 
   console.log("\n— mutation proof (each law has to go red on a throwaway copy)");
   for (const mutant of MUTANTS) {
     let red = 0;
+    const count = ({ group, ok }) => {
+      if (group === mutant.group && !ok) red += 1;
+    };
     try {
       const copy = await materialise(mutant);
-      runSuite(copy.store, copy.pomodoro, ({ group, ok }) => {
-        if (group === mutant.group && !ok) red += 1;
-      });
+      runSuite(copy.store, copy.pomodoro, count);
+      runAuthSuite(copy.store, copy.cloud, copy.authState, copy.texts, count);
       await rm(copy.dir, { recursive: true, force: true });
     } catch (error) {
       record(mutant.group, `${mutant.id} ${mutant.claim}`, false, error.message);
@@ -263,7 +417,10 @@ async function main() {
   }
 
   console.log(`\nPASS=${passed} FAIL=${failed}`);
-  console.log(`${census["K-A"].total} K-A + ${census["K-B"].total} K-B assertions, ${MUTANTS.length} mutants.`);
+  const counts = Object.entries(census)
+    .map(([group, value]) => `${value.total} ${group}`)
+    .join(" + ");
+  console.log(`${counts} assertions, ${MUTANTS.length} mutants.`);
   process.exit(failed);
 }
 

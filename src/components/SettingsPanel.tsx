@@ -1,18 +1,23 @@
 import type { NotificationStatus } from "../notifications";
 import type { ThemePreference } from "../appearance";
+import type { Account } from "../useAccount";
 import { isNative } from "../notifications";
+import { AccountSection } from "./AccountSection";
 import { BellIcon, ExportIcon, ImportIcon, PlusIcon, RefreshIcon } from "./icons";
 
 interface Props {
   status: NotificationStatus | null;
   busy: boolean;
   theme: ThemePreference;
+  account: Account;
+  isMock: boolean;
   onThemeChange: (preference: ThemePreference) => void;
   onTest: () => void;
   onResync: () => void;
   onExport: () => void;
   onImport: () => void;
   onOpenTemplates: () => void;
+  onOpenAuth: () => void;
   onOpenExactAlarm: () => void;
 }
 
@@ -36,12 +41,15 @@ export function SettingsPanel({
   status,
   busy,
   theme,
+  account,
+  isMock,
   onThemeChange,
   onTest,
   onResync,
   onExport,
   onImport,
   onOpenTemplates,
+  onOpenAuth,
   onOpenExactAlarm,
 }: Props) {
   const exactDenied = status?.exactAlarm === "denied";
@@ -93,6 +101,8 @@ export function SettingsPanel({
           ))}
         </div>
       </div>
+
+      <AccountSection account={account} isMock={isMock} onOpenAuth={onOpenAuth} />
 
       <div className="space-y-2">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">Thời gian biểu mẫu</h4>

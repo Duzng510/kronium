@@ -15,6 +15,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T008 | Sync notifications by diff instead of cancelling and rescheduling every entry; the diff path must keep newest-write-wins, i.e. a sync overtaken while it waits never writes (src/syncGuard.ts, T009 step 7) | TODO | — | — | T007 (git only) |
 | T009 | Stop data loss on corrupt storage, close the import/export and pomodoro defects, build the first gate | DONE | `fix/t009-data-integrity-and-gate` | [T009](tasks/T009-data-integrity-and-gate.md) | T008 (shares the finding, not the code) |
 | T010 | Grow the export blob to `version: 4` so the pomodoro statistics travel, with the cloud laws committed | REVIEW | `feat/t010-blob-v4` | [T010](tasks/T010-blob-v4.md) | T009 (the gate runs the laws) |
+| T011 | Build the account UI — Google plus email/password sign-in and sign-up — against an in-memory adapter, with the auth seam widened to carry it | REVIEW | `feat/t011-auth-ui` | [T011](tasks/T011-auth-ui.md) | T010 (shares `tools/cloud-laws.mjs`) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
@@ -101,3 +102,22 @@ briefly said `DONE` on an explicit order the same morning and was corrected to t
 sweep, so the registry cannot show a status whose own doc lists an unticked box. Both flips landed in one branch,
 `docs/t009-done-flip`, batch-dated **2026-12-25**, rather than inside either feature PR: a landing citation only
 becomes writable after the owner's merge, which is the whole reason the sweep is a branch of its own.
+
+T011 exists because the owner asked, on 2026-12-25, for the sign-up and sign-in screens ahead of everything else in
+the cloud spec — "làm giao diện đăng ký, đăng nhập cho tôi trước đi". That instruction does two documented things.
+It **lifts the spec's own owner gate** for this slice only: §4.5's `C-A`..`C-J` device QA and the PR #6/#7 closes
+still gate T012 onward, but not a task that ships no network call. And it **reverses D2**, which had cut email and
+password out of v1; a Google-only flow has no registration step to draw, so the word "đăng ký" in the request could
+not be served by the locked design. The reversal is recorded as D2′ in
+[the spec](superpowers/specs/2026-12-24-kronium-cloud-backup-design.md) §0 and §5, not quietly.
+
+The row is **T011** rather than the spec's original T011 because the spec numbered its work T009–T012 before the
+registry spent T009 and T010 on other landings. §6 of the spec now carries the realignment: spec T010→T012,
+spec T011→T013, spec T012→T014. Two documents that disagree about which task is which is how a `DONE` row ends up
+citing the wrong commit.
+
+What T011 does **not** do, despite the row's title: it adds no dependency, no `supabase/` directory, no manifest
+intent-filter, no deep-link parser and no `src/cloudSupabase.ts`. `src/authMock.ts` is the only adapter, it keeps
+accounts in memory and nothing else, and every screen says `MÔ PHỎNG` on its face. `README.md:3` still reads
+"fully offline on Android" and stays that way until T014, because a mock moves no bytes and rewriting that sentence
+now would be the registry claiming a feature the APK does not have.
