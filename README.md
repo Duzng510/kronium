@@ -79,9 +79,16 @@ back, and the original bytes are copied to `kronium:v2:items:corrupt:<timestamp>
 purpose — an import, or any add / edit / delete / toggle — and the toast names the archive key. A key that was
 never written stays an empty schedule, which is still legal.
 
-Export/Import JSON carries `version: 3` and holds **both** arrays — `items` and `notes` — in one file. Opening
-a `version: 1` or `version: 2` file still works: a file with no `notes` field leaves the notes on the device
-untouched, while `"notes": []` is read as an explicit clear. A file with `"items": []` is a backup of an emptied
+Export/Import JSON carries `version: 4` and holds **three** things — the `items` array, the `notes` array and a
+`pomodoro` block — in one file. Opening a `version: 1`, `2` or `3` file still works: a file with no `notes` field
+leaves the notes on the device untouched, while `"notes": []` is read as an explicit clear. `pomodoro` is read the
+same way and is written as **absent rather than null** when there is nothing to say: a block naming none of
+`cycle` / `presetMinutes` / `days` says nothing, a block naming them is returned as the statistics it means —
+`"days": {}` included, which is a genuinely empty history. **Reading it is not yet applying it**: an import restores
+the schedule and the notes and leaves the statistics on the device alone, because the restore rule (live session
+wins, history replaced) still needs a home in the timer. A running pomodoro never travels: `endsAt` is an absolute
+stamp on another machine's wall clock, so a file that carries a session loses it on import and the toast says so. A file with
+`"items": []` is a backup of an emptied
 schedule and restores to exactly that; a file whose rows are all invalid is refused instead, because importing it
 would be a wipe. A missing or duplicated `slotNumber` is
 re-assigned, and a duplicated `id` gets a fresh one so two rows never share a key — an import says how many it
@@ -156,7 +163,8 @@ Its own key `kronium:v1:pomodoro`, separate from the schedule. Sessions advance 
 (`endsAt`), so the timer stays correct while the app is closed and rolls forward into the break phase
 when reopened. Fixed presets of 15/25/50 minutes, a 5-minute short break, a 15-minute long break after
 every 4 sessions; once a break ends the timer returns to idle. Stats count sessions and minutes per
-device-local day and keep the last 60 days. Pomodoro alerts share the single id `950`, so only one entry is ever
+device-local day and keep the last 60 days; since `version: 4` they also travel in the export file as a
+`{ cycle, presetMinutes, days }` block, while the running session stays on the device. Pomodoro alerts share the single id `950`, so only one entry is ever
 armed: while the app is open a phase change re-arms it for the phase that just started, which is why both a session
 and a break announce their end. With the app closed only the entry that was armed when the app last ran goes off
 (scheduled with `allowWhileIdle`, so it is meant to survive Doze — not yet measured on a device), and a break that
@@ -171,7 +179,10 @@ tools/verify.sh
 ```
 
 It checks `node`/`npm`/lockfile/`node_modules` as preconditions (a missing precondition is a FAIL, never a
-skip), then `tsc --noEmit`, `vitest run`, `vite build`, the bundle sizes, and finally that it wrote nothing.
+skip), then `tsc --noEmit`, `vitest run`, the committed cloud-law matrix (`tools/cloud-laws.mjs`, standalone as
+`npm run check:cloud`), `vite build`, the bundle sizes, and finally that it wrote nothing.
+`tools/blob-size.mjs` is the sibling script that re-measures the snapshot byte ceiling; it is not part of the
+verdict and is run when that ceiling is questioned.
 It deliberately does **not** run `npx cap sync android`: that rewrites
 `android/app/src/main/assets/public`, and a gate must not repair the tree it audits. Run it yourself when you
 want the Android assets refreshed:

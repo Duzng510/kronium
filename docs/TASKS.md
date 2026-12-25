@@ -14,6 +14,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
 | T008 | Sync notifications by diff instead of cancelling and rescheduling every entry; the diff path must keep newest-write-wins, i.e. a sync overtaken while it waits never writes (src/syncGuard.ts, T009 step 7) | TODO | — | — | T007 (git only) |
 | T009 | Stop data loss on corrupt storage, close the import/export and pomodoro defects, build the first gate | DOING | `fix/t009-data-integrity-and-gate` | [T009](tasks/T009-data-integrity-and-gate.md) | T008 (shares the finding, not the code) |
+| T010 | Grow the export blob to `version: 4` so the pomodoro statistics travel, with the cloud laws committed | DOING | `feat/t010-blob-v4` | [T010](tasks/T010-blob-v4.md) | T009 (the gate runs the laws) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
@@ -75,3 +76,15 @@ T009 is registered `DOING` on `fix/t009-data-integrity-and-gate` and owns the fi
 mount, which is the whole schedule plus its alarms gone with no copy left; the import path carries four smaller
 versions of the same trust failure. Step 1 of that doc adds `vitest` (dev-only, named yes from the owner on
 2026-12-24) and `tools/verify.sh`, which is what AGENTS.md §4 and §6 recorded as missing.
+
+T010 is registered `DOING` on `feat/t010-blob-v4`, which is **stacked** on `docs/cloud-backup-design` @ `59bac3c`
+(the committed design spec) rather than on `main`, the same footing T005 took over T004: the spec commit and this
+change both touch `README.md` and this registry, and the spec has no row to hold it. `main` @ `3ce986e` (PR #9,
+T009) is already an ancestor of both, so the stack is one commit deep. Its row is not a flip of T009's — PR #9
+merged while `T009` still reads `DOING`, which is what that task's own Done-when asks for ("row left at `DOING` for
+the owner to move"), so the row stays where its author left it.
+The change itself: `EXPORT_VERSION` 3 → 4, one new `pomodoro` block in the export file, the running session never
+serialized, and the laws pinned as `tools/cloud-laws.mjs` (`npm run check:cloud`, and a step of the gate) — 18 K-A
++ 22 K-B assertions with 6 mutants, each of which turns the matrix red. It stops short of the restore side on
+purpose: `parseImport` now answers with `pomodoro`, but the import button does not yet write it back, because that
+needs `usePomodoro` to gain a setter and the merge rule (spec law K-D) to be decided, which belongs to the UI row.
