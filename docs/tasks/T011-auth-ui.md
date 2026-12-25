@@ -69,7 +69,8 @@ duplicate-signup enumeration behaviour and the RLS rows are T012/T013 questions.
   Law evidence is the mutation block: 7 of the 13 mutants target this task's files, and each one has to turn its
   group red — a law that stayed green against its mutant guards nothing.
 - Gate output: `bash tools/verify.sh` → `SUMMARY: 10 checks, 0 failure(s)`, exit 0; 86 vitest tests (58 before this
-  task); `tools/cloud-laws.mjs` `PASS=67 FAIL=0` over 18 K-A + 22 K-B + 4 K-G + 5 K-H + 7 K-I assertions; bundle
+  task); `tools/cloud-laws.mjs` `PASS=69 FAIL=0` — the 56 assertions named below (18 K-A + 22 K-B + 4 K-G + 5 K-H +
+  7 K-I) plus the 13 mutants, each of which has to redden its own group; bundle
   315410 B raw / 95126 B gzip. The four standing `GAP` lines are unchanged: no linter, no component/e2e
   environment, no device smoke, no size budget. (laws 3, 6)
 - Manual check, in a real browser (`npm run dev`, Chromium at **819 CSS px** — not a 390 px phone viewport, which
