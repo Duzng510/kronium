@@ -14,7 +14,7 @@ One row = one task = one branch = one PR. A `DONE` row must point at `main` @ `<
 | T007 | Make the two schedule templates twelve full-week blocs with a part-of-day preview | REVIEW | `feat/t007-template-full-week` | [T007](tasks/T007-template-full-week.md) | T004 |
 | T008 | Sync notifications by diff instead of cancelling and rescheduling every entry; the diff path must keep newest-write-wins, i.e. a sync overtaken while it waits never writes (src/syncGuard.ts, T009 step 7) | TODO | — | — | T007 (git only) |
 | T009 | Stop data loss on corrupt storage, close the import/export and pomodoro defects, build the first gate | DONE | `fix/t009-data-integrity-and-gate` | [T009](tasks/T009-data-integrity-and-gate.md) | T008 (shares the finding, not the code) |
-| T010 | Grow the export blob to `version: 4` so the pomodoro statistics travel, with the cloud laws committed | DOING | `feat/t010-blob-v4` | [T010](tasks/T010-blob-v4.md) | T009 (the gate runs the laws) |
+| T010 | Grow the export blob to `version: 4` so the pomodoro statistics travel, with the cloud laws committed | DONE | `feat/t010-blob-v4` | [T010](tasks/T010-blob-v4.md) | T009 (the gate runs the laws) |
 
 PRs: <https://github.com/Duzng510/kronium/pull/1>, <https://github.com/Duzng510/kronium/pull/2>,
 <https://github.com/Duzng510/kronium/pull/3>, <https://github.com/Duzng510/kronium/pull/4>,
@@ -71,7 +71,8 @@ calls", which counted every bloc as armed; the numbers are corrected here and T0
 ids handed to `cancel` and `schedule`** rather than a static call estimate. The fix is to send only the delta,
 which changes notification code and deserves its own gate.
 
-T009 is registered `DOING` on `fix/t009-data-integrity-and-gate` and owns the first gate. It exists because
+T009 was registered `DOING` on `fix/t009-data-integrity-and-gate` while it built the repo's first gate, which every
+later branch now cites. It exists because
 `src/store.ts:161-163` turns unreadable storage into `[]` and `src/App.tsx:218-227` then writes that `[]` back on
 mount, which is the whole schedule plus its alarms gone with no copy left; the import path carries four smaller
 versions of the same trust failure. Step 1 of that doc adds `vitest` (dev-only, named yes from the owner on
@@ -93,6 +94,10 @@ the restore side on purpose: `parseImport` now answers with `pomodoro`, but the 
 back, because that needs `usePomodoro` to gain a setter and the merge rule (spec law K-D) to be decided, which
 belongs to the UI row.
 
-PR #13 merged that row's work into `main` @ `f10a66a` on 2026-12-25, and its row stays `DOING` on T009's footing:
-the Done-when of the task asks that the owner move it, and a `DONE` citation only becomes writable after their
-merge — which is exactly why the T009 flip above is its own branch rather than a line inside #13.
+PR #13 merged that work into `main` @ `f10a66a` on 2026-12-25 (second parent `4cb1a0a`, the branch tip), and the
+owner ordered the row flip the same day, so T010 reads `DONE` above. One box stays open in its doc: no
+`version: 4` file has been looked at on a phone yet, which is the very thing that keeps T001, T003, T006 and T007 at
+`REVIEW` rather than `DONE` — the flip here is an explicit owner order, not a machine verdict, and T010's Done-when
+records the gap. Both flips — T009 and T010 — landed in one sweep on `docs/t009-done-flip`, batch-dated
+**2026-12-25**, rather than inside either feature PR: a `DONE` citation only becomes writable after the owner's
+merge, which is the whole reason the flip is a branch of its own.

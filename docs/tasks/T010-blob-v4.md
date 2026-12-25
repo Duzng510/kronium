@@ -1,11 +1,18 @@
 # T010: Carry the pomodoro statistics in one v4 backup file
 
-- **Status:** DOING
+- **Status:** DONE
 - **Branch:** `feat/t010-blob-v4` **Profile:** `UI app (web)` **Depends:** T009 (the gate and `vitest` it added)
-- **Agent scope:** may push branch and open PR (owner asked for this task on 2026-12-25). Merge stays the owner's.
+- **PR:** [PR #13](https://github.com/Duzng510/kronium/pull/13) — [PR #11](https://github.com/Duzng510/kronium/pull/11)
+  carried the same commit first and was closed when its base branch was deleted after #10 merged
+- **Landed:** `main` @ `f10a66a` (PR #13, merged 2026-12-25; second parent `4cb1a0a`, the branch tip)
+- **Agent scope:** may push the branch and open the PR (owner asked for this task on 2026-12-25); merge and the
+  `DONE` flip stayed the owner's until they ordered both on 2026-12-25, so the flip is its own
+  `docs(t010):` commit on `docs/t009-done-flip`, not a line inside this PR.
 
-Stacked on `docs/cloud-backup-design`, which carries the spec this task implements. Merging that branch first
-shrinks this PR to its own commits.
+Carved out of `docs/cloud-backup-design` @ `59bac3c` as a stack, a shape this task later proved **unnecessary**:
+`59bac3c` adds one markdown file and touches neither `README.md` nor `docs/TASKS.md`, so once the spec merged as
+#10 @ `a0b2fb2` the work went to `main` on its own through #13. The branch is deleted at both ends; the commits
+survive inside the merge.
 
 ## Goal
 
@@ -116,7 +123,13 @@ it was replaced, and the cloud snapshot the design was locked around had no pomo
 
 ## Done when
 
-K-A + K-B green with `PASS=n FAIL=0` and no red in 30 consecutive runs, `tools/verify.sh` green including the new
-cloud-law step, README and AGENTS.md agree with the tree, and the branch is pushed with one PR open. The row then
-stays `DOING` for the owner to move on merge, on T009's footing; a `DONE` row must cite `main` @ `<merge sha>`,
-which only exists after the merge. What closes the task for real is the owner seeing a `version: 4` file on a phone.
+- [x] K-A + K-B green with `PASS=46 FAIL=0` and no red in 30 consecutive runs.
+- [x] `tools/verify.sh` green including the new cloud-law step (`10 checks, 0 failure(s)`).
+- [x] README and AGENTS.md agree with the tree.
+- [x] Branch pushed, one PR open → **PR #13 merged at `f10a66a`**, and the owner ordered the `DONE` flip on
+  2026-12-25, so the row cites that sha as its law requires.
+- [ ] **Not met, and named rather than buried:** the owner has not yet seen a `version: 4` file from a real device.
+  By this repo's own convention (T001, T003, T006, T007) a row that still owes a human or on-device verdict stays
+  `REVIEW`, not `DONE` — the flip here is the owner's explicit order, so the row reads `DONE` and this box is the
+  record that the device look is still open. If the preference is the convention instead, `REVIEW` is a one-cell
+  edit away.
